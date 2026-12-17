@@ -324,3 +324,8 @@ npm run ha:onboard   # once: prepares the test Home Assistant
 Translations live in `src/translations`. To add a language, copy `en.json` to a file named
 after the language code and translate the texts; `npm run lint` checks that nothing is
 missing.
+
+## Licence
+
+[MIT](LICENSE). Nuki is a trademark of Nuki Home Solutions GmbH; this project only uses the
+name to say what the card is for.
