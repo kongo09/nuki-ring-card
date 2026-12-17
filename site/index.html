@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nuki Ring Card: live demo</title>
+    <meta
+      name="description"
+      content="Try the Nuki Ring Card for Home Assistant in the browser, without a lock."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --page: #fafafa;
+        --text: #1c1c1c;
+        --muted: #5e5e5e;
+        --line: rgba(0, 0, 0, 0.12);
+        --accent: #0b6e99;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #111111;
+          --text: #e1e1e1;
+          --muted: #9b9b9b;
+          --line: rgba(225, 225, 225, 0.16);
+          --accent: #4fc3f7;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font-family: "Segoe UI", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      h1 {
+        font-size: 28px;
+        font-weight: 600;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 19px;
+        font-weight: 600;
+        margin: 40px 0 8px;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      a {
+        color: var(--accent);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .demo {
+        display: grid;
+        grid-template-columns: 220px 1fr;
+        gap: 24px;
+        align-items: start;
+        margin-top: 16px;
+      }
+      @media (max-width: 560px) {
+        .demo {
+          grid-template-columns: 1fr;
+        }
+        .demo ha-embed-card {
+          max-width: 240px;
+        }
+      }
+      ul {
+        margin: 0 0 12px;
+        padding-left: 20px;
+      }
+      li {
+        margin-bottom: 4px;
+      }
+      button {
+        font: inherit;
+        font-size: 14px;
+        padding: 6px 14px;
+        margin: 4px 8px 4px 0;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus-visible {
+        border-color: var(--accent);
+      }
+    </style>
+    <!-- Home Assistant's demo elements first, then the card. -->
+    <script type="module" src="https://demo.home-assistant.io/embed.js"></script>
+    <script type="module" src="./nuki-ring-card.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Nuki Ring Card</h1>
+      <p>
+        A dashboard card for Home Assistant that shows a Nuki Smart Lock or Opener as a ring, like
+        the Nuki app. The two cards below are the real card, running in your browser against a
+        simulated Home Assistant. No lock is moved.
+      </p>
+      <p>
+        <a href="https://github.com/kongo09/nuki-ring-card">Installation and all options</a>
+      </p>
+
+      <ha-embed-provider>
+        <script type="application/json">
+          {
+            "devices": [
+              {
+                "id": "demo_lock",
+                "name": "Front door",
+                "manufacturer": "Nuki",
+                "model": "Nuki Smart Lock"
+              },
+              {
+                "id": "demo_opener",
+                "name": "Building door",
+                "manufacturer": "Nuki",
+                "model": "Nuki Opener"
+              }
+            ],
+            "entities": [
+              {
+                "entity_id": "lock.front_door",
+                "state": "locked",
+                "device_id": "demo_lock",
+                "platform": "nuki_ng",
+                "attributes": { "friendly_name": "Front door", "supported_features": 1 }
+              },
+              {
+                "entity_id": "sensor.nuki_front_door_state",
+                "state": "locked",
+                "device_id": "demo_lock",
+                "platform": "nuki_ng",
+                "attributes": { "friendly_name": "Front door State" }
+              },
+              {
+                "entity_id": "sensor.nuki_front_door_door_state",
+                "state": "door closed",
+                "device_id": "demo_lock",
+                "platform": "nuki_ng",
+                "attributes": { "friendly_name": "Front door Door State" }
+              },
+              {
+                "entity_id": "lock.building_door",
+                "state": "locked",
+                "device_id": "demo_opener",
+                "platform": "nuki_ng",
+                "attributes": { "friendly_name": "Building door", "supported_features": 1 }
+              },
+              {
+                "entity_id": "sensor.nuki_building_door_state",
+                "state": "online",
+                "device_id": "demo_opener",
+                "platform": "nuki_ng",
+                "attributes": { "friendly_name": "Building door State" }
+              },
+              {
+                "entity_id": "switch.nuki_building_door_continuous_mode",
+                "state": "off",
+                "device_id": "demo_opener",
+                "platform": "nuki_ng",
+                "attributes": { "friendly_name": "Building door Continuous Mode" }
+              }
+            ]
+          }
+        </script>
+      </ha-embed-provider>
+
+      <h2>Smart Lock</h2>
+      <div class="demo">
+        <ha-embed-card>
+          <script type="application/json">
+            { "type": "custom:nuki-ring-card", "entity": "lock.front_door" }
+          </script>
+        </ha-embed-card>
+        <div>
+          <ul>
+            <li><strong>Tap</strong> to lock or unlock.</li>
+            <li><strong>Press and hold</strong> to unlatch.</li>
+          </ul>
+          <p>The ring turns into a door when the door sensor reports the door open:</p>
+          <button type="button" data-door="door opened">Open the door</button>
+          <button type="button" data-door="door closed">Close the door</button>
+          <p>A blocked motor needs attention at the door, so the card sends nothing:</p>
+          <button type="button" data-lock="motor blocked">Block the motor</button>
+          <button type="button" data-lock="locked">Clear</button>
+        </div>
+      </div>
+
+      <h2>Opener</h2>
+      <div class="demo">
+        <ha-embed-card>
+          <script type="application/json">
+            { "type": "custom:nuki-ring-card", "entity": "lock.building_door" }
+          </script>
+        </ha-embed-card>
+        <div>
+          <ul>
+            <li><strong>Tap</strong> to switch Ring to Open on, and back to online.</li>
+            <li><strong>Double tap</strong> to switch continuous mode on. A tap ends it.</li>
+            <li><strong>Press and hold</strong> to trigger the door opener.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>About this demo</h2>
+      <p class="muted">
+        The cards run on the embed elements of the
+        <a href="https://demo.home-assistant.io/">Home Assistant demo</a>. Its simulated Home
+        Assistant moves faster than a real lock, and windows such as the entity details or a
+        confirmation do not open here. The card is not affiliated with or endorsed by Nuki Home
+        Solutions GmbH.
+      </p>
+    </main>
+
+    <script type="module">
+      // The simulated Home Assistant changes the lock and the switch, but knows
+      // nothing about how a Nuki integration keeps its other entities in step.
+      // This does that part, as the nuki_ng integration would.
+      const LOCK = "lock.front_door";
+      const LOCK_STATE = "sensor.nuki_front_door_state";
+      const DOOR = "sensor.nuki_front_door_door_state";
+      const OPENER = "lock.building_door";
+      const OPENER_STATE = "sensor.nuki_building_door_state";
+      const CONTINUOUS = "switch.nuki_building_door_continuous_mode";
+
+      await customElements.whenDefined("ha-embed-provider");
+      const provider = document.querySelector("ha-embed-provider");
+      await provider.updateComplete;
+
+      // Changes are made after the current update has finished.
+      const set = (entityId, state) => {
+        setTimeout(() => {
+          const entity = provider.hass.mockEntities[entityId];
+          if (entity && provider.hass.states[entityId]?.state !== state) entity.update({ state });
+        });
+      };
+
+      // The simulated lock passes through "unlocking", "locking" and "opening"
+      // by itself. After "opening" it would lock again; a Nuki ends unlocked
+      // (Smart Lock) or where it was (Opener), so those two are put right here.
+      const NUKI_STATE = {
+        locked: "locked",
+        unlocking: "unlocking",
+        unlocked: "unlocked",
+        locking: "locking",
+        opening: "unlatching",
+      };
+      let unlatching = false;
+      let buzzing;
+      let before = {};
+      provider.addEventListener("states-changed", (event) => {
+        const states = event.detail.states;
+        const now = Object.fromEntries(
+          [LOCK, LOCK_STATE, OPENER, CONTINUOUS].map((id) => [id, states[id]?.state]),
+        );
+        const was = before;
+        before = now;
+        const changed = (id) => was[id] !== undefined && was[id] !== now[id];
+
+        if (changed(LOCK)) {
+          if (now[LOCK] === "opening") unlatching = true;
+          if (unlatching && now[LOCK] !== "opening") {
+            // The latch is held for a moment, then the lock is unlocked.
+            if (now[LOCK] !== "unlocked") set(LOCK, "unlocked");
+            if (now[LOCK_STATE] === "unlatching") {
+              set(LOCK_STATE, "unlatched");
+              setTimeout(() => {
+                unlatching = false;
+                set(LOCK, "unlocked");
+                set(LOCK_STATE, "unlocked");
+              }, 1500);
+            }
+          } else if (now[LOCK_STATE] !== "motor blocked") {
+            set(LOCK_STATE, NUKI_STATE[now[LOCK]] ?? now[LOCK]);
+          }
+        }
+
+        // Opener: continuous mode unlocks; back to online ends continuous mode.
+        if (changed(CONTINUOUS) && now[CONTINUOUS] === "on") set(OPENER, "unlocked");
+        if (changed(OPENER)) {
+          if (now[OPENER] === "opening") {
+            // The door opener runs, then the Opener is as it was before.
+            buzzing ??= was[OPENER] === "unlocked" ? "unlocked" : "locked";
+            set(OPENER_STATE, "opening");
+          } else if (buzzing !== undefined) {
+            const back = buzzing;
+            if (now[OPENER] !== back) set(OPENER, back);
+            else {
+              set(OPENER_STATE, back === "locked" ? "online" : "rto active");
+              setTimeout(() => {
+                buzzing = undefined;
+                set(OPENER, back);
+              }, 1500);
+            }
+          } else if (now[OPENER] === "locked") {
+            set(CONTINUOUS, "off");
+            set(OPENER_STATE, "online");
+          } else if (now[OPENER] === "unlocked") {
+            set(OPENER_STATE, "rto active");
+          }
+        }
+      });
+
+      for (const button of document.querySelectorAll("button[data-door]")) {
+        button.addEventListener("click", () => {
+          set(DOOR, button.dataset.door);
+        });
+      }
+      for (const button of document.querySelectorAll("button[data-lock]")) {
+        button.addEventListener("click", () => {
+          set(LOCK_STATE, button.dataset.lock);
+          set(LOCK, "locked");
+        });
+      }
+    </script>
+  </body>
+</html>

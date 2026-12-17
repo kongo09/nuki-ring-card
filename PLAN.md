@@ -448,6 +448,45 @@ continuous mode switch.
 Done when: a non-technical reader can install, configure and remove the card from the README
 alone.
 
+**Written on 2026-12-17; publishing is still open.** Nothing is pushed, so the links to
+the demo page, the images and the releases in the README lead nowhere yet.
+
+- **README.md**: what the card shows and does, requirements per integration, installation
+  (Marketplace, older HACS, by hand), adding the card, every option with its name in the
+  form and in YAML, colours, examples, known limits, troubleshooting, removal, the Gold
+  table, development. The installation section sits between the
+  `ha-marketplace:exclude` markers.
+- **Install link.** The catalog guide now gives the My link
+  `marketplace_repository` (owner, repository, `category=plugin`); the README uses it.
+  This replaces the `hacs_repository` form named under phase 9. Home Assistant blocks the
+  HACS integration from 2026.11 on, so HACS is only mentioned for older versions.
+- **Images** in `docs/images`: the card in eight states, light and dark, and the editor.
+  The state images are the real card on Home Assistant's embed elements; the editor is a
+  screenshot of the test Home Assistant. The README links them by their absolute
+  `raw.githubusercontent.com` address on `main`, because it is not documented how the
+  Marketplace treats relative image links.
+- **Live demo**: `site/index.html`, built on the official embed elements
+  (`demo.home-assistant.io/embed.js`), with a Smart Lock and an Opener. A script on the
+  page keeps the state sensor and the continuous mode switch in step, as nuki_ng would; the
+  simulated lock of the embed moves through "unlocking", "locking" and "opening" by itself.
+  `.github/workflows/pages.yml` publishes it with the built card to GitHub Pages. **To do
+  by the owner after the first push:** Settings > Pages > Source: "GitHub Actions". The
+  workflow has never run. The local page with every state (`npm run demo`) stays as it is.
+- **Checked:** the demo page served locally and driven with real mouse input: 18 steps
+  (tap, hold from locked and unlocked, door, motor block, Ring to Open, continuous mode,
+  door opener) behaved as on the test Home Assistant. Not checked: the page on GitHub
+  Pages, the README as the Marketplace renders it, and a read-through by a non-technical
+  person, which is what "done" asks for.
+- **Two faults in the card found through the demo page, both fixed with tests:**
+  - Discovery mistook the state sensor for the door sensor when the lock's name ends in
+    "door": nuki_ng then names it `sensor.nuki_front_door_state`, which ends in
+    `_door_state`. The reference install has German names, so this never showed. The card
+    now first works out the ID part the device's entities share.
+  - The card did not render again when Home Assistant's state texts arrived after the
+    first render, and showed "locked" in lower case until the next change.
+- The minimum Home Assistant version is not stated in the README beyond "developed and
+  tested on 2026.12"; it is set in phase 9.
+
 ### Phase 9: Release and listing
 
 - CI: lint, type check, tests, build, and the HACS action with `category: plugin`, on push,
@@ -457,7 +496,7 @@ alone.
   release notes; users read the notes in the update dialog.
 - CODEOWNERS, issue templates, security policy, MIT licence.
 - README: images (the catalog checks for them), a My link install badge
-  (`hacs_repository` form, which reaches both HACS and the Marketplace), and the installation
+  (`marketplace_repository` form, see phase 8), and the installation
   section wrapped in `<!-- ha-marketplace:exclude-start -->` / `exclude-end` so it does not
   show below the Marketplace's own install button.
 - On GitHub: description, topics, issues turned on.
