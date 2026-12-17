@@ -378,7 +378,7 @@ both languages.
 
 Done when: CI fails below the gate and passes on the main branch.
 
-**Built on 2026-12-17; the CI half of "done" is still open.** 244 tests in 11 files.
+**Built on 2026-12-17; done on 2026-12-18:** after the first push, CI passed on `main` (273 tests, coverage gate met). 244 tests in 11 files.
 Coverage: 98.8% statements, 97.6% branches, 98.9% functions, 100% lines.
 
 - **Gate.** 95% for statements, branches, functions and lines, set in `vite.config.ts`.
@@ -386,9 +386,7 @@ Coverage: 98.8% statements, 97.6% branches, 98.9% functions, 100% lines.
   alike. Tried: with two test files left out, coverage falls to 81 to 88% and the run fails
   with "does not meet global threshold (95%)".
 - **CI.** `.github/workflows/ci.yml` runs `npm ci` and `npm run check` on every push and
-  pull request, with `GUIDE_ALLOW_HOST=1` because CI has no dev container. **It has never
-  run:** the folder is not a git repository yet and nothing is pushed. "Passes on the main
-  branch" can only be confirmed after the first push (phase 9 at the latest).
+  pull request, with `GUIDE_ALLOW_HOST=1` because CI has no dev container. It first ran on 2026-12-18, after the first push, and passed.
 - **Component tests** cover the card (rendering, every state, sizes, language change), the
   actions (tap, double tap, hold, confirmation, flash, failure), the editor form, the card
   picker, the suggestion, the debug block and the translations.
@@ -448,8 +446,9 @@ continuous mode switch.
 Done when: a non-technical reader can install, configure and remove the card from the README
 alone.
 
-**Written on 2026-12-17; publishing is still open.** Nothing is pushed, so the links to
-the demo page, the images and the releases in the README lead nowhere yet.
+**Written on 2026-12-17, published on 2026-12-18.** After the first push the Pages workflow
+passed; the demo page at <https://kongo09.github.io/nuki-ring-card/> and the README images
+answer. The README's link to the latest release leads nowhere until phase 9.
 
 - **README.md**: what the card shows and does, requirements per integration, installation
   (Marketplace, older HACS, by hand), adding the card, every option with its name in the
@@ -469,9 +468,7 @@ the demo page, the images and the releases in the README lead nowhere yet.
   (`demo.home-assistant.io/embed.js`), with a Smart Lock and an Opener. A script on the
   page keeps the state sensor and the continuous mode switch in step, as nuki_ng would; the
   simulated lock of the embed moves through "unlocking", "locking" and "opening" by itself.
-  `.github/workflows/pages.yml` publishes it with the built card to GitHub Pages. **To do
-  by the owner after the first push:** Settings > Pages > Source: "GitHub Actions". The
-  workflow has never run. The local page with every state (`npm run demo`) stays as it is.
+  `.github/workflows/pages.yml` publishes it with the built card to GitHub Pages. It deployed on the first run, without a change to the repository's Pages settings. The local page with every state (`npm run demo`) stays as it is.
 - **Checked:** the demo page served locally and driven with real mouse input: 18 steps
   (tap, hold from locked and unlocked, door, motor block, Ring to Open, continuous mode,
   door opener) behaved as on the test Home Assistant. Not checked: the page on GitHub
