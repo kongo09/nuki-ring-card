@@ -88,23 +88,27 @@ Done when: an empty card builds and loads in the container's Home Assistant.
   (rebuild on change), `npm run ha:onboard` (once per fresh Home Assistant volume).
 - Home Assistant: <http://127.0.0.1:8123/nuki-dev/0>, no login from the host (user `dev`,
   password `dev-dev-dev` if asked). Reload the browser after a build.
-- Fixtures: `lock.wohnung` (Smart Lock) and `lock.haustur` (Opener) from the stand-in
-  `nuki_ng` integration in `dev/ha/custom_components`. The `nuki_ng.simulate` action puts
-  a device into any Nuki or door state.
-- Fixtures for the built-in integration (since 2026-12-17, replacing the template lock
-  `lock.keller`): `lock.garten` (Smart Lock with door sensor) and `lock.hof` (Opener),
-  created by Home Assistant's own `nuki` integration talking to the simulated Bridge in
-  `dev/bridge/bridge.mjs`. `npm run ha:onboard` sets the integration up through its config
-  flow. The `rest_command.bridge_sim` action reaches what Home Assistant cannot do itself
-  (door, motor block, continuous mode started in the Nuki app).
-- The stand-in is written for this repository and holds none of nuki_ng's code. It bears that
-  name because the card's discovery looks for the platform `nuki_ng`. Trimmed on 2026-12-17
-  at the owner's request to what the card reads: per device the lock and the state sensor,
-  plus the door sensor (Smart Lock) and the continuous mode switch (Opener). Entity IDs,
-  friendly names, device names and model strings match the reference install (registry
-  export of 2026-12-17); the Nuki IDs are invented. That discovery ignores the other entities
-  of a real device (battery, RSSI, `..._door_security_state`, `..._door_open`) is covered by
-  the unit tests, no longer by the test instance.
+- Fixtures (since 2026-12-17): both integrations run for real against simulated Nuki
+  Bridges in `dev/bridge/bridge.mjs`; nothing of either integration is kept or rebuilt in
+  the repository. `npm run ha:onboard` sets both up through their config flows.
+  - nuki_ng: `lock.wohnung` (Smart Lock with door sensor) and `lock.haustur` (Opener),
+    Bridge on port 8081. The script downloads nuki_ng 0.5.5, pinned by commit, from GitHub
+    into a Docker volume that is Home Assistant's `custom_components`, restarts Home
+    Assistant once, and renames the two devices and locks as on the reference install.
+    Setting up a fresh test instance therefore needs network access to GitHub.
+  - Built-in nuki: `lock.garten` (Smart Lock with door sensor) and `lock.hof` (Opener),
+    Bridge on port 8080.
+  - The `rest_command.bridge_sim` action reaches what Home Assistant cannot do itself
+    (door, motor block, continuous mode started in the Nuki app).
+- History: until 2026-12-17 the nuki_ng fixtures came from a stand-in integration written
+  for this repository, and the built-in case from a template lock `lock.keller`. The owner
+  first had the stand-in trimmed, then replaced by the real nuki_ng. Run against the real
+  nuki_ng 0.5.5 with real mouse input: eleven scenarios passed (tap, double tap, hold, Ring
+  to Open, continuous mode from the card and from outside, door opener, motor block, door
+  opened, unknown and closed). Seen on the way: nuki_ng 0.5.5 reports "unlocking" and
+  "jammed" on the lock entity when the Bridge does; the card showed both correctly.
+  The simulated Bridges follow the Bridge HTTP API as the two integrations use it; they
+  are not checked against a real Bridge.
 
 Findings from the reference install that phase 2 builds on:
 

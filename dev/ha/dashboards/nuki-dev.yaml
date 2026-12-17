@@ -93,46 +93,46 @@ views:
       - type: grid
         cards:
           - type: heading
-            heading: Simulate (Smart Lock)
+            heading: Simulate (nuki_ng)
           - type: button
             name: Motor blocked
             icon: mdi:lock-alert
             tap_action:
               action: perform-action
-              perform_action: nuki_ng.simulate
-              data: { device: wohnung, nuki_state: motor blocked }
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000001&state=254 }
           - type: button
             name: Undefined
             icon: mdi:lock-question
             tap_action:
               action: perform-action
-              perform_action: nuki_ng.simulate
-              data: { device: wohnung, nuki_state: undefined }
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000001&state=255 }
           - type: button
             name: Locked
             icon: mdi:lock
             tap_action:
               action: perform-action
-              perform_action: nuki_ng.simulate
-              data: { device: wohnung, nuki_state: locked }
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000001&state=1 }
           - type: button
             name: Door opened
             icon: mdi:door-open
             tap_action:
               action: perform-action
-              perform_action: nuki_ng.simulate
-              data: { device: wohnung, door_state: door opened }
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000001&doorsensorState=3 }
           - type: button
             name: Door closed
             icon: mdi:door-closed
             tap_action:
               action: perform-action
-              perform_action: nuki_ng.simulate
-              data: { device: wohnung, door_state: door closed }
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000001&doorsensorState=2 }
           - type: button
             name: Door state unknown
             icon: mdi:door
             tap_action:
               action: perform-action
-              perform_action: nuki_ng.simulate
-              data: { device: wohnung, door_state: door state unknown }
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000001&doorsensorState=4 }

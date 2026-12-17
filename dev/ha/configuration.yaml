@@ -31,19 +31,16 @@ lovelace:
 
 logger:
   default: warning
-  logs:
-    custom_components.nuki_ng: debug
 
-# Fixture 1 and 2: a Smart Lock ("Wohnung") and an Opener ("Haustür") from a
-# stand-in for the nuki_ng custom integration. See dev/ha/custom_components.
-nuki_ng:
-
-# Fixture 3 and 4: a Smart Lock ("Garten") and an Opener ("Hof") from Home
-# Assistant's built-in nuki integration, talking to the simulated Bridge in
-# dev/bridge. The integration is set up by "npm run ha:onboard".
+# Fixtures, all set up by "npm run ha:onboard" through the integrations' own
+# config flows, against the simulated Bridges in dev/bridge:
+# - nuki_ng custom integration (downloaded, not kept in the repository):
+#   Smart Lock "Wohnung" and Opener "Haustür".
+# - Home Assistant's built-in nuki integration: Smart Lock "Garten" and
+#   Opener "Hof".
 #
-# What the Bridge cannot be told through Home Assistant: door, motor block,
-# continuous mode started in the Nuki app.
+# What cannot be done through Home Assistant: door, motor block, continuous
+# mode started in the Nuki app. Example: query "nukiId=400000001&doorsensorState=3".
 rest_command:
   bridge_sim:
     url: "http://bridge:8080/sim?{{ query }}"

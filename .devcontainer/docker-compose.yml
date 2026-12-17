@@ -7,10 +7,13 @@ services:
     working_dir: /workspace
     # node_modules is a named volume (Linux binaries stay out of the Windows
     # folder); a fresh volume belongs to root, so hand it to the node user.
-    command: bash -c "sudo chown node:node /workspace/node_modules && sleep infinity"
+    command: bash -c "sudo chown node:node /workspace/node_modules /ha-custom && sleep infinity"
     volumes:
       - ..:/workspace:cached
       - node_modules:/workspace/node_modules
+      # Home Assistant's custom_components: "npm run ha:onboard" downloads the
+      # nuki_ng integration into it. Nothing of it is kept in the repository.
+      - ha_custom:/ha-custom
     ports:
       # The local preview page (npm run demo). Local only.
       - "127.0.0.1:5173:5173"
@@ -30,12 +33,13 @@ services:
       - ha_config:/config
       - ../dev/ha/configuration.yaml:/config/configuration.yaml:ro
       - ../dev/ha/dashboards:/config/dashboards:ro
-      - ../dev/ha/custom_components:/config/custom_components:ro
+      - ha_custom:/config/custom_components
       # The built card, served by Home Assistant at /local/nuki-ring-card.js.
       - ../dist:/config/www:ro
 
-  # A simulated Nuki Bridge, so Home Assistant's built-in nuki integration
-  # runs for real. Reached as "bridge:8080" inside this network only.
+  # Simulated Nuki Bridges, so the built-in nuki integration (bridge:8080) and
+  # the nuki_ng custom integration (bridge:8081) run for real. Reached inside
+  # this network only.
   bridge:
     image: node:22-alpine
     restart: unless-stopped
@@ -46,3 +50,4 @@ services:
 volumes:
   node_modules:
   ha_config:
+  ha_custom:
