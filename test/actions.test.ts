@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import {
+  actionFor,
+  confirmationFor,
+  hasAction,
+  lockActionOf,
+  serviceData,
+  willChange,
+} from "../src/actions";
+import type { ActionConfig, NukiRingCardConfig } from "../src/types";
+
+const config = (extra: Partial<NukiRingCardConfig> = {}): NukiRingCardConfig => ({
+  type: "custom:nuki-ring-card",
+  entity: "lock.wohnung",
+  ...extra,
+});
+const perform = (name: string, extra: Partial<ActionConfig> = {}): ActionConfig => ({
+  action: "perform-action",
+  perform_action: name,
+  ...extra,
+});
+
+describe("defaults (spec 3.4)", () => {
+  it("Smart Lock: tap toggles, hold unlatches, double tap does nothing", () => {
+    expect(actionFor(config(), "smartlock", "tap")).toEqual({ action: "toggle" });
+    expect(hasAction(actionFor(config(), "smartlock", "double_tap"))).toBe(false);
+    // A continuous mode entity means nothing on a Smart Lock.
+    expect(hasAction(actionFor(config(), "smartlock", "double_tap", "switch.x"))).toBe(false);
+    expect(actionFor(config(), "smartlock", "hold")).toEqual(perform("lock.open"));
+  });
+
+  it("Opener: tap toggles, double tap starts continuous mode, hold buzzes", () => {
+    expect(actionFor(config(), "opener", "tap")).toEqual({ action: "toggle" });
+    expect(actionFor(config(), "opener", "double_tap", "switch.c")).toEqual({
+      action: "perform-action",
+      perform_action: "switch.turn_on",
+      target: { entity_id: "switch.c" },
+    });
+    // No continuous mode entity: nothing to switch.
+    expect(hasAction(actionFor(config(), "opener", "double_tap"))).toBe(false);
+    expect(actionFor(config(), "opener", "hold")).toEqual(perform("lock.open"));
+  });
+
+  it("the config replaces a default", () => {
+    const custom = config({
+      tap_action: { action: "more-info" },
+      hold_action: { action: "none" },
+    });
+    expect(actionFor(custom, "smartlock", "tap")).toEqual({ action: "more-info" });
+    expect(hasAction(actionFor(custom, "smartlock", "hold"))).toBe(false);
+    expect(hasAction(actionFor(custom, "smartlock", "double_tap"))).toBe(false);
+  });
+});
+
+describe("lockActionOf", () => {
+  const LOCK = "lock.wohnung";
+  it.each([
+    [{ action: "toggle" }, "toggle"],
+    [perform("lock.lock"), "lock"],
+    [perform("lock.unlock"), "unlock"],
+    [perform("lock.open"), "open"],
+    [{ action: "call-service", service: "lock.open" }, "open"],
+    [perform("lock.open", { target: { entity_id: LOCK } }), "open"],
+    [perform("lock.open", { target: { entity_id: [LOCK] } }), "open"],
+    [perform("lock.open", { data: { entity_id: LOCK } }), "open"],
+    [{ action: "call-service", service: "lock.lock", service_data: { entity_id: LOCK } }, "lock"],
+  ] as [ActionConfig, string][])("%j is %s on the card's lock", (action, expected) => {
+    expect(lockActionOf(action, LOCK)).toBe(expected);
+  });
+
+  it.each([
+    [{ action: "more-info" }],
+    [{ action: "navigate", navigation_path: "/door" }],
+    [{ action: "none" }],
+    [perform("light.turn_on")],
+    [perform("lock.open", { target: { entity_id: "lock.other" } })],
+    [perform("lock.open", { target: { entity_id: [LOCK, "lock.other"] } })],
+    [{ action: "perform-action" }],
+  ] as [ActionConfig][])("%j is left to Home Assistant", (action) => {
+    expect(lockActionOf(action, LOCK)).toBeUndefined();
+  });
+});
+
+describe("serviceData", () => {
+  it("keeps extra data and drops the entity", () => {
+    expect(
+      serviceData(perform("lock.open", { data: { code: "1234", entity_id: "lock.x" } })),
+    ).toEqual({ code: "1234" });
+    expect(serviceData({ action: "toggle" })).toEqual({});
+    expect(
+      serviceData({ action: "call-service", service: "lock.lock", service_data: { code: "1" } }),
+    ).toEqual({ code: "1" });
+  });
+});
+
+describe("confirmationFor", () => {
+  it("asks only when the action says so", () => {
+    expect(confirmationFor({ action: "toggle" }, "u1")).toBeUndefined();
+    expect(confirmationFor({ action: "toggle", confirmation: false }, "u1")).toBeUndefined();
+    expect(confirmationFor({ action: "toggle", confirmation: true }, "u1")).toEqual({});
+  });
+
+  it("passes on a custom text", () => {
+    expect(confirmationFor({ action: "toggle", confirmation: { text: "Really?" } }, "u1")).toEqual({
+      text: "Really?",
+    });
+  });
+
+  it("skips exempt users", () => {
+    const action: ActionConfig = {
+      action: "toggle",
+      confirmation: { exemptions: [{ user: "u1" }] },
+    };
+    expect(confirmationFor(action, "u1")).toBeUndefined();
+    expect(confirmationFor(action, "u2")).toEqual({ text: undefined });
+    expect(confirmationFor(action, undefined)).toEqual({ text: undefined });
+  });
+});
+
+describe("willChange", () => {
+  it.each([
+    ["lock", "unlocked", true],
+    ["lock", "locked", false],
+    ["unlock", "locked", true],
+    ["unlock", "unlocked", false],
+    ["open", "locked", true],
+    ["open", "unlocked", true],
+  ] as const)("%s from %s: %s", (action, state, expected) => {
+    expect(willChange(action, state)).toBe(expected);
+  });
+});

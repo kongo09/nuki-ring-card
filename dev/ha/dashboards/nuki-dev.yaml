@@ -1,0 +1,86 @@
+title: Nuki card
+views:
+  - title: Locks
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: nuki_ng Smart Lock
+          - type: custom:nuki-ring-card
+            entity: lock.wohnung
+          - type: entities
+            entities:
+              - lock.wohnung
+              - sensor.nuki_wohnung_state
+              - sensor.nuki_wohnung_door_state
+              - binary_sensor.nuki_wohnung_door_open
+              - sensor.nuki_wohnung_door_security_state
+      - type: grid
+        cards:
+          - type: heading
+            heading: nuki_ng Opener
+          - type: custom:nuki-ring-card
+            entity: lock.haustur
+          - type: entities
+            entities:
+              - lock.haustur
+              - sensor.nuki_haustur_state
+              - switch.nuki_haustur_continuous_mode
+              - binary_sensor.nuki_haustur_ring_action
+      - type: grid
+        cards:
+          - type: heading
+            heading: Lock entity only (built-in nuki)
+          - type: custom:nuki-ring-card
+            entity: lock.keller
+          - type: entities
+            entities:
+              - lock.keller
+              - input_boolean.keller_locked
+      - type: grid
+        cards:
+          - type: heading
+            heading: Simulate (Smart Lock)
+          - type: button
+            name: Motor blocked
+            icon: mdi:lock-alert
+            tap_action:
+              action: perform-action
+              perform_action: nuki_ng.simulate
+              data: { device: wohnung, nuki_state: motor blocked }
+          - type: button
+            name: Undefined
+            icon: mdi:lock-question
+            tap_action:
+              action: perform-action
+              perform_action: nuki_ng.simulate
+              data: { device: wohnung, nuki_state: undefined }
+          - type: button
+            name: Locked
+            icon: mdi:lock
+            tap_action:
+              action: perform-action
+              perform_action: nuki_ng.simulate
+              data: { device: wohnung, nuki_state: locked }
+          - type: button
+            name: Door opened
+            icon: mdi:door-open
+            tap_action:
+              action: perform-action
+              perform_action: nuki_ng.simulate
+              data: { device: wohnung, door_state: door opened }
+          - type: button
+            name: Door closed
+            icon: mdi:door-closed
+            tap_action:
+              action: perform-action
+              perform_action: nuki_ng.simulate
+              data: { device: wohnung, door_state: door closed }
+          - type: button
+            name: Door state unknown
+            icon: mdi:door
+            tap_action:
+              action: perform-action
+              perform_action: nuki_ng.simulate
+              data: { device: wohnung, door_state: door state unknown }

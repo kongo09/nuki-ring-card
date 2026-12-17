@@ -1,0 +1,118 @@
+// The parts of Home Assistant's frontend API the card uses. Typed here so the
+// card has no dependency on the frontend's own (unpublished) types.
+
+export interface HassEntity {
+  entity_id: string;
+  state: string;
+  attributes: Record<string, unknown> & { friendly_name?: string };
+}
+
+/** An entry of `hass.entities`, the entity registry as the frontend sees it. */
+export interface EntityRegistryDisplayEntry {
+  entity_id: string;
+  device_id?: string | null;
+  platform?: string;
+  name?: string | null;
+}
+
+/** An entry of `hass.devices`. */
+export interface DeviceRegistryEntry {
+  id: string;
+  model?: string | null;
+  manufacturer?: string | null;
+  name?: string | null;
+  name_by_user?: string | null;
+}
+
+export interface HomeAssistant {
+  states: Record<string, HassEntity | undefined>;
+  entities: Record<string, EntityRegistryDisplayEntry | undefined>;
+  devices: Record<string, DeviceRegistryEntry | undefined>;
+  formatEntityState(stateObj: HassEntity, state?: string): string;
+  config?: { version?: string };
+  /** The user's language, e.g. "de". */
+  language?: string;
+  /** Changes identity when translations load; the card only compares it. */
+  localize?: unknown;
+  user?: { id: string };
+  callService(
+    domain: string,
+    service: string,
+    data?: Record<string, unknown>,
+    target?: { entity_id: string },
+  ): Promise<unknown>;
+}
+
+/** A Home Assistant action, as in `tap_action` of the built-in cards. */
+export interface ActionConfig {
+  action: string;
+  perform_action?: string;
+  /** Older name of `perform_action`. */
+  service?: string;
+  data?: Record<string, unknown> & { entity_id?: string | string[] };
+  /** Older name of `data`. */
+  service_data?: Record<string, unknown> & { entity_id?: string | string[] };
+  target?: { entity_id?: string | string[] };
+  confirmation?: boolean | { text?: string; exemptions?: { user: string }[] };
+  [key: string]: unknown;
+}
+
+/** The dialogs Home Assistant offers to custom cards. */
+export interface CardHelpers {
+  showConfirmationDialog?: (
+    element: HTMLElement,
+    params: { title?: string; text?: string; confirmText?: string; dismissText?: string },
+  ) => Promise<boolean>;
+}
+
+export type DeviceType = "smartlock" | "opener";
+
+export interface NukiRingCardConfig {
+  type: string;
+  entity: string;
+  name?: string;
+  device_type?: "auto" | DeviceType;
+  state_entity?: string;
+  door_entity?: string;
+  continuous_mode_entity?: string;
+  flash_on_action?: boolean;
+  pending_timeout?: number;
+  show_door_line?: boolean;
+  tap_action?: ActionConfig;
+  double_tap_action?: ActionConfig;
+  hold_action?: ActionConfig;
+  /** Shows a block of text on the card to copy into a bug report. */
+  debug?: boolean;
+  /** Replaces the word in the ring, per label key (see src/resolve.ts). */
+  labels?: Partial<Record<string, string>>;
+}
+
+export interface GridOptions {
+  columns?: number | "full";
+  rows?: number | "auto";
+  min_columns?: number;
+  max_columns?: number;
+  min_rows?: number;
+  max_rows?: number;
+}
+
+export interface CustomCardEntry {
+  type: string;
+  name?: string;
+  description?: string;
+  preview?: boolean;
+  documentationURL?: string;
+  getEntitySuggestion?: (
+    hass: HomeAssistant,
+    entityId: string,
+  ) => { label?: string; config: NukiRingCardConfig } | null;
+}
+
+declare global {
+  const __VERSION__: string;
+
+  interface Window {
+    customCards?: CustomCardEntry[];
+    loadCardHelpers?: () => Promise<CardHelpers>;
+  }
+}

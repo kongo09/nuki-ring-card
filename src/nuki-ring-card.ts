@@ -1,0 +1,458 @@
+import { LitElement, html, nothing, svg, type PropertyValues } from "lit";
+import { property, state } from "lit/decorators.js";
+import {
+  actionFor,
+  confirmationFor,
+  hasAction,
+  lockActionOf,
+  serviceData,
+  willChange,
+  type Gesture,
+} from "./actions";
+import { debugText } from "./debug";
+import { resolveEntities, type CardEntities } from "./discovery";
+import { configForm, entitySuggestion, stubConfig, type ConfigForm } from "./editor";
+import { Gestures } from "./gestures";
+import { localize, pageLanguage } from "./localize";
+import { computeResolved } from "./model";
+import {
+  DEFAULT_PENDING_TIMEOUT_S,
+  isPendingDone,
+  pendingRemainingMs,
+  startPending,
+  type Pending,
+} from "./pending";
+import type { PendingAction, Resolved, Ring } from "./resolve";
+import { cardStyles } from "./styles";
+import type {
+  ActionConfig,
+  GridOptions,
+  HassEntity,
+  HomeAssistant,
+  NukiRingCardConfig,
+} from "./types";
+
+// An unlatch from "unlocked" never changes the lock entity. Without a state
+// sensor nothing tells the card it is over, so the flash is kept short.
+const BLIND_OPEN_TIMEOUT_S = 5;
+
+export const CARD_TAG = "nuki-ring-card";
+export const CARD_VERSION = __VERSION__;
+
+// Ring geometry in a 100 x 100 box, measured from the Nuki app: the stroke is
+// 5.4 % of the outer diameter (radius 44, width 5), and the two arcs
+// meet 45 degrees left and right of the top, which leaves a 90 degree gap.
+const RADIUS = 44;
+const ARC_WITH_GAP = "M 81.113 18.887 A 44 44 0 1 1 18.887 18.887";
+const ARC_TOP = "M 18.887 18.887 A 44 44 0 0 1 81.113 18.887";
+
+// Material Design Icons "alert" (Apache License 2.0), inlined so the card
+// does not depend on Home Assistant's icon element.
+const ALERT_ICON = "M13,14H11V10H13M13,18H11V16H13M1,21H23L12,2L1,21Z";
+
+// Lock entity states: Home Assistant has these words in every language.
+const HA_FORMATTED = new Set(["locked", "unlocked", "unavailable", "locking", "unlocking"]);
+
+function ringShape(ring: Ring) {
+  switch (ring) {
+    case "unlocked":
+      return svg`<path class="bright" d=${ARC_WITH_GAP} />`;
+    case "door_open":
+      // The inverse of "unlocked": a dim ring with only the top arc bright.
+      return svg`
+        <circle class="dim" cx="50" cy="50" r=${RADIUS} />
+        <path class="bright" d=${ARC_TOP} />
+      `;
+    case "locked":
+      return svg`<circle class="bright" cx="50" cy="50" r=${RADIUS} />`;
+    case "blocked":
+    case "unavailable":
+      return svg`<circle class="muted" cx="50" cy="50" r=${RADIUS} />`;
+  }
+}
+
+export class NukiRingCard extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+
+  /** Set by Home Assistant: "grid" in a sections view, "panel" in a panel view. */
+  @property({ reflect: true }) public layout?: string;
+
+  @state() private _config?: NukiRingCardConfig;
+
+  /** An action from this card that the lock has not completed yet. */
+  @state() private _pending?: Pending;
+
+  private _pendingTimeoutS = DEFAULT_PENDING_TIMEOUT_S;
+
+  private _pendingTimer?: ReturnType<typeof setTimeout>;
+
+  private readonly _gestures = new Gestures({
+    hasHold: () => hasAction(this._actionFor("hold")),
+    hasDoubleTap: () => hasAction(this._actionFor("double_tap")),
+    onGesture: (gesture) => void this._handleGesture(gesture),
+  });
+
+  private _entities?: {
+    registry: HomeAssistant["entities"];
+    devices: HomeAssistant["devices"];
+    config: NukiRingCardConfig;
+    lockKnown: boolean;
+    value: CardEntities;
+  };
+
+  static override styles = cardStyles;
+
+  /** The visual editor: Home Assistant builds it from this form. */
+  public static getConfigForm(): ConfigForm {
+    return configForm(pageLanguage());
+  }
+
+  /** The config a new card starts with in the card picker. */
+  public static getStubConfig(
+    hass: HomeAssistant,
+    entities?: string[],
+    entitiesFallback?: string[],
+  ): Omit<NukiRingCardConfig, "type"> {
+    return stubConfig(hass, entities, entitiesFallback);
+  }
+
+  @state() private _copied = false;
+
+  public setConfig(config: NukiRingCardConfig): void {
+    if (typeof config.entity !== "string") {
+      throw new Error(localize("error.entity_required", pageLanguage()));
+    }
+    // Empty: a new card in a home without a lock, still to be filled in.
+    if (config.entity !== "" && !config.entity.startsWith("lock.")) {
+      throw new Error(localize("error.entity_not_lock", pageLanguage()));
+    }
+    const timeout = config.pending_timeout;
+    if (timeout !== undefined && !(typeof timeout === "number" && timeout > 0)) {
+      throw new Error(localize("error.pending_timeout", pageLanguage()));
+    }
+    this._config = config;
+  }
+
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._gestures.dispose();
+    this._clearPending();
+  }
+
+  private _actionFor(gesture: Gesture): ActionConfig {
+    if (!this._config || !this.hass) return { action: "none" };
+    const { deviceType, continuous } = this._getEntities(this.hass, this._config);
+    return actionFor(this._config, deviceType, gesture, continuous);
+  }
+
+  private _clearPending(): void {
+    clearTimeout(this._pendingTimer);
+    this._pendingTimer = undefined;
+    this._pending = undefined;
+  }
+
+  private _haptic(type: "light" | "medium" | "failure"): void {
+    this.dispatchEvent(new CustomEvent("haptic", { detail: type, bubbles: true, composed: true }));
+  }
+
+  private async _confirm(text: string): Promise<boolean> {
+    try {
+      const helpers = await window.loadCardHelpers?.();
+      if (helpers?.showConfirmationDialog) {
+        return await helpers.showConfirmationDialog(this, { text });
+      }
+    } catch {
+      // Fall through to the browser's own dialog.
+    }
+    return window.confirm(text);
+  }
+
+  private async _handleGesture(gesture: Gesture): Promise<void> {
+    const hass = this.hass;
+    const config = this._config;
+    if (!hass || !config) return;
+    const action = this._actionFor(gesture);
+    if (!hasAction(action)) return;
+
+    const entities = this._getEntities(hass, config);
+    const lockAction = lockActionOf(action, entities.lock);
+    if (lockAction === undefined) {
+      this._haptic("light");
+      if (action.action === "more-info") {
+        this.dispatchEvent(
+          new CustomEvent("hass-more-info", {
+            detail: { entityId: (action.entity as string | undefined) ?? entities.lock },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+        return;
+      }
+      // Anything else (navigate, url, an action on another entity) is Home
+      // Assistant's to run, with its own confirmation handling.
+      this.dispatchEvent(
+        new CustomEvent("hass-action", {
+          detail: { config: { entity: entities.lock, tap_action: action }, action: "tap" },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      return;
+    }
+
+    // From here on the action moves the lock.
+    const view = computeResolved(hass, entities, this._pending);
+    // Unavailable or blocked: nothing to send. Flashing: one thing at a time.
+    if (!view.actionable || view.flash) return;
+    const service: PendingAction | undefined = lockAction === "toggle" ? view.toggle : lockAction;
+    if (service === undefined) return;
+
+    const name =
+      config.name ?? hass.states[entities.lock]?.attributes.friendly_name ?? entities.lock;
+    const confirmation = confirmationFor(action, hass.user?.id);
+    if (confirmation) {
+      // A Smart Lock pulls the latch; only the Opener opens a door.
+      const confirmKey =
+        service === "open" && entities.deviceType === "smartlock"
+          ? "confirm.unlatch"
+          : (`confirm.${service}` as const);
+      const text = confirmation.text ?? localize(confirmKey, hass.language, { name });
+      if (!(await this._confirm(text))) return;
+    }
+
+    this._haptic(gesture === "hold" ? "medium" : "light");
+    const lockState = hass.states[entities.lock]?.state;
+    const nukiState = entities.state ? hass.states[entities.state]?.state : undefined;
+    const flash = config.flash_on_action ?? entities.deviceType === "smartlock";
+    if (flash && lockState !== undefined && willChange(service, lockState)) {
+      const blind = service === "open" && entities.state === undefined && lockState === "unlocked";
+      const timeoutS = config.pending_timeout ?? DEFAULT_PENDING_TIMEOUT_S;
+      this._pendingTimeoutS = blind ? Math.min(timeoutS, BLIND_OPEN_TIMEOUT_S) : timeoutS;
+      const pending = startPending(lockState, nukiState, Date.now(), service);
+      this._clearPending();
+      this._pending = pending;
+      this._pendingTimer = setTimeout(
+        () => {
+          this._clearPending();
+        },
+        pendingRemainingMs(pending, Date.now(), this._pendingTimeoutS),
+      );
+    }
+
+    try {
+      await hass.callService("lock", service, serviceData(action), { entity_id: entities.lock });
+    } catch {
+      // Home Assistant shows the error itself; the card stops waiting.
+      this._clearPending();
+      this._haptic("failure");
+    }
+  }
+
+  // The flash ends as soon as the lock has moved on.
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    const pending = this._pending;
+    if (!pending || !changed.has("hass") || !this.hass || !this._config) return;
+    const entities = this._getEntities(this.hass, this._config);
+    const lockState = this.hass.states[entities.lock]?.state;
+    const nukiState = entities.state ? this.hass.states[entities.state]?.state : undefined;
+    if (isPendingDone(pending, lockState, nukiState, Date.now(), this._pendingTimeoutS)) {
+      this._clearPending();
+    }
+  }
+
+  public getCardSize(): number {
+    return 5;
+  }
+
+  public getGridOptions(): GridOptions {
+    return { columns: 6, rows: 4, min_columns: 3, min_rows: 3 };
+  }
+
+  /** The entities the card reads. Looked up again only when the registry changes. */
+  private _getEntities(hass: HomeAssistant, config: NukiRingCardConfig): CardEntities {
+    const cache = this._entities;
+    // Siblings without a state are skipped, so look again once states arrive.
+    const lockKnown = hass.states[config.entity] !== undefined;
+    if (
+      cache?.registry === hass.entities &&
+      cache.devices === hass.devices &&
+      cache.config === config &&
+      cache.lockKnown === lockKnown
+    ) {
+      return cache.value;
+    }
+    const value = resolveEntities(hass, config);
+    this._entities = {
+      registry: hass.entities,
+      devices: hass.devices,
+      config,
+      lockKnown,
+      value,
+    };
+    return value;
+  }
+
+  // `hass` is replaced on every state change in the home. Render only when
+  // something this card shows has changed.
+  protected override shouldUpdate(changed: PropertyValues<this>): boolean {
+    if (!changed.has("hass") || changed.size > 1) return true;
+    const old = changed.get("hass");
+    const hass = this.hass;
+    if (!old || !hass || !this._config) return true;
+    if (
+      old.entities !== hass.entities ||
+      old.devices !== hass.devices ||
+      old.language !== hass.language ||
+      old.localize !== hass.localize
+    ) {
+      return true;
+    }
+    const entities = this._getEntities(hass, this._config);
+    return [entities.lock, entities.state, entities.door, entities.continuous].some(
+      (id) => id !== undefined && old.states[id] !== hass.states[id],
+    );
+  }
+
+  private _labelText(view: Resolved, lock: HassEntity | undefined): string {
+    const hass = this.hass;
+    if (!hass) return "";
+    if (!lock) return localize("label.not_found", hass.language);
+    const override = this._config?.labels?.[view.label];
+    if (override) return override;
+    if (HA_FORMATTED.has(view.label)) return hass.formatEntityState(lock, view.label);
+    return localize(`label.${view.label}`, hass.language);
+  }
+
+  private async _copyDebug(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      this._copied = true;
+      setTimeout(() => {
+        this._copied = false;
+      }, 2000);
+    } catch {
+      // No clipboard (plain http): the text can still be selected by hand.
+    }
+  }
+
+  /** The `debug` option: what the card sees, to copy into a bug report. */
+  private _debug(view: Resolved) {
+    const hass = this.hass;
+    const config = this._config;
+    if (!hass || !config?.debug) return nothing;
+    const entities = this._getEntities(hass, config);
+    const text = debugText(CARD_VERSION, hass, config, entities, view, this._pending);
+    return html`
+      <div class="debug">
+        <button type="button" @click=${() => void this._copyDebug(text)}>
+          ${localize(this._copied ? "debug.copied" : "debug.copy", hass.language)}
+        </button>
+        <pre>${text}</pre>
+      </div>
+    `;
+  }
+
+  /** The line under the name: the state of the door. */
+  private _secondary(view: Resolved, lock: HassEntity | undefined) {
+    const hass = this.hass;
+    if (
+      !hass ||
+      !lock ||
+      this._config?.show_door_line === false ||
+      view.door === undefined ||
+      // Nothing is reachable: a second message about the door adds nothing.
+      view.ring === "unavailable"
+    ) {
+      return nothing;
+    }
+    if (view.doorWarning) {
+      return html`
+        <div class="secondary warning">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${ALERT_ICON} /></svg>
+          <span>${localize(`door.${view.door}`, hass.language)}</span>
+        </div>
+      `;
+    }
+    return html`
+      <div class="secondary"><span>${localize(`door.${view.door}`, hass.language)}</span></div>
+    `;
+  }
+
+  protected override render() {
+    const hass = this.hass;
+    const config = this._config;
+    if (!config || !hass) {
+      return nothing;
+    }
+    const lock = hass.states[config.entity];
+    const view = computeResolved(hass, this._getEntities(hass, config), this._pending);
+    const name = config.name ?? lock?.attributes.friendly_name ?? config.entity;
+    const label = this._labelText(view, lock);
+    const doorText =
+      view.door !== undefined && view.ring !== "unavailable" && lock
+        ? localize(`door.${view.door}`, hass.language)
+        : undefined;
+    const gestures = this._gestures;
+
+    return html`
+      <ha-card>
+        <div
+          class="container"
+          role="button"
+          tabindex="0"
+          aria-label=${[name, label, doorText].filter(Boolean).join(", ")}
+          @pointerdown=${gestures.pointerDown}
+          @pointermove=${gestures.pointerMove}
+          @pointerup=${gestures.pointerUp}
+          @pointercancel=${gestures.cancel}
+          @pointerleave=${gestures.cancel}
+          @keydown=${gestures.keyDown}
+          @contextmenu=${gestures.contextMenu}
+        >
+          <div class="ring-area">
+            <div class="ring-box" data-ring=${view.ring} aria-busy=${view.flash ? "true" : "false"}>
+              <svg
+                class="ring ${view.flash ? "flash" : ""}"
+                viewBox="0 0 100 100"
+                aria-hidden="true"
+              >
+                ${ringShape(view.ring)}
+              </svg>
+              <div class="label">${label}</div>
+            </div>
+          </div>
+          <div class="name" title=${name}>${name}</div>
+          ${this._secondary(view, lock)}
+        </div>
+        ${this._debug(view)}
+      </ha-card>
+    `;
+  }
+}
+
+if (!customElements.get(CARD_TAG)) {
+  customElements.define(CARD_TAG, NukiRingCard);
+}
+
+window.customCards ??= [];
+if (!window.customCards.some((card) => card.type === CARD_TAG)) {
+  window.customCards.push({
+    type: CARD_TAG,
+    name: "Nuki Ring Card",
+    // Read when the card picker opens, in the language of that moment.
+    get description() {
+      return localize("card.description", pageLanguage());
+    },
+    preview: true,
+    documentationURL: "https://github.com/kongo09/nuki-ring-card",
+    getEntitySuggestion: (hass, entityId) => entitySuggestion(hass, entityId, `custom:${CARD_TAG}`),
+  });
+}
+
+console.info(`%c NUKI-RING-CARD %c ${CARD_VERSION} `, "background:#222;color:#fff", "");
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "nuki-ring-card": NukiRingCard;
+  }
+}

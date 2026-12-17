@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>nuki-ring-card: every state</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+        font-size: 14px;
+      }
+      /* Stand-ins for the variables a Home Assistant theme provides. */
+      .theme {
+        padding: 16px 24px 32px;
+        background: var(--primary-background-color);
+        color: var(--primary-text-color);
+      }
+      .theme.light {
+        --primary-background-color: #fafafa;
+        --card-background-color: #ffffff;
+        --primary-text-color: #141414;
+        --secondary-text-color: #5e5e5e;
+        --disabled-text-color: #bdbdbd;
+        --divider-color: rgba(0, 0, 0, 0.12);
+        --warning-color: #ffa600;
+      }
+      .theme.dark {
+        --primary-background-color: #111111;
+        --card-background-color: #1c1c1c;
+        --primary-text-color: #e1e1e1;
+        --secondary-text-color: #9b9b9b;
+        --disabled-text-color: #6f6f6f;
+        --divider-color: rgba(225, 225, 225, 0.12);
+        --warning-color: #ffa600;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 500;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 15px;
+        font-weight: 500;
+        margin: 24px 0 8px;
+      }
+      .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        margin-top: 4px;
+        max-width: 190px;
+        font-size: 12px;
+        color: var(--secondary-text-color);
+      }
+      .cell {
+        width: 190px;
+        height: 240px;
+      }
+      .cell.small {
+        width: 120px;
+        height: 170px;
+      }
+      .cell.large {
+        width: 320px;
+        height: 360px;
+      }
+      .cell.wide {
+        width: 380px;
+        height: 170px;
+      }
+      .cell.masonry {
+        height: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="theme light" data-theme="light"></div>
+    <div class="theme dark" data-theme="dark"></div>
+    <script type="module" src="./demo.ts"></script>
+  </body>
+</html>

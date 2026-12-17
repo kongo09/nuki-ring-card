@@ -1,0 +1,13 @@
+{
+  "domain": "nuki_ng",
+  "name": "Nuki NG (dev fixture)",
+  "version": "0.0.0",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/kongo09/nuki-ring-card",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "requirements": [],
+  "single_config_entry": true
+}

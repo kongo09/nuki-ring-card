@@ -1,0 +1,440 @@
+# Implementation plan: nuki-ring-card
+
+Status: plan agreed on 2026-12-17; no code written yet.
+Product spec: [nuki-ring-card-spec.md](nuki-ring-card-spec.md).
+Repository: <https://github.com/kongo09/nuki-ring-card> (owner `kongo09`).
+Name: `nuki-ring-card`, element `custom:nuki-ring-card`. Decided; the README carries an
+"unofficial, not affiliated with Nuki" line.
+
+Sources read for this plan:
+
+- Frontend docs: <https://contributors.home-assistant.io/frontend/> (custom cards, resources, live demos)
+- Card editor and picker: <https://contributors.home-assistant.io/frontend/custom-ui/card-editor/>
+- Marketplace packaging: <https://contributors.home-assistant.io/marketplace/guides/dashboard/>
+- Catalog: <https://contributors.home-assistant.io/marketplace/guides/catalog/>, releases:
+  <https://contributors.home-assistant.io/marketplace/guides/releases/>
+- Quality scale: <https://www.home-assistant.io/docs/quality_scale/> and the rule list at
+  <https://contributors.home-assistant.io/core/quality-scale/rules/>
+
+## 1. What "Gold" means for a card
+
+A card cannot formally earn Gold. The quality scale grades Python integrations in core
+(`manifest.json`, `quality_scale.yaml`, checked by hassfest). Marketplace content is always in
+the "Custom" tier, and dashboard plugins have no tier at all.
+
+Gold is therefore a self-imposed bar: each rule is either translated to its card equivalent or
+marked not applicable. The table below is published in the repository's README.
+
+| Quality scale theme | Card equivalent | In spec today? |
+|---|---|---|
+| UI setup, reconfigure | Visual editor covers every option; YAML never required | Yes |
+| Discovery | Sibling auto-discovery from the entity and device registry; stub config prefers Nuki locks | Partly |
+| Translations | All strings in locale files, `en` and `de`, state text through `hass.formatEntityState()`, structure open for community languages | Partly |
+| Unavailable handling, no log spam | Unavailable, unknown and missing-entity states render cleanly; warn once in the console, not on every update | Partly |
+| Repairs, stale devices | Clear error card for a removed or renamed entity; config migration if options are ever renamed | No |
+| Diagnostics | A `debug` option that shows a copyable block on the card (resolved state, discovered entities, versions, no tokens); version banner in the console | No |
+| Full test coverage | Over 95% on resolver, discovery, actions, pending logic, card and editor rendering | Resolver only |
+| Extensive docs for non-technical users | Supported devices and integrations, use cases, every option, examples, known limitations, troubleshooting, install and removal | Options only |
+| Integration owner | CODEOWNERS, issue templates, changelog, security policy | No |
+| Not applicable | Config entries, polling, reauthentication, firmware updates, brands repository, entity and device creation | – |
+
+## 2. Changes to the spec
+
+These replace or extend the matching parts of the spec.
+
+1. **Drop `custom-card-helpers`** (spec section 7). It is unmaintained. Write the small action
+   handler ourselves and use the documented card API and `window.loadCardHelpers()`.
+2. **Subscribe to the `states` context** through a `context-request` event instead of
+   re-rendering on every `hass` change, with a `hass` fallback for older versions. Always
+   unsubscribe in `disconnectedCallback`.
+3. **Use the official live demo** (`ha-embed-card` from `demo.home-assistant.io/embed.js`, hosted
+   on GitHub Pages) as the public demo. Keep a local mocked page for the all-states grid:
+   in the embed, confirmations and more-info do nothing.
+4. **Name the repository `nuki-ring-card`** so the file name matches and `filename` in
+   `hacs.json` becomes optional. Ship a single JS file as a release asset; no ZIP needed.
+5. **Add accessibility**: keyboard activation, visible focus ring, `aria-label` that includes the
+   state, and no state conveyed by colour alone.
+6. **Set a minimum Home Assistant version** in `hacs.json` once the APIs we rely on are known.
+7. **Show state text with `hass.formatEntityState()`** where the text is a plain entity state;
+   use our own locale strings only for the card-specific words (blocked, ring-to-open,
+   continuous, door open, booting).
+8. **Build the editor with `getConfigForm()`**, not `getConfigElement()` (spec section 5). This
+   is the documented way: we return a schema and Home Assistant renders the form with the same
+   controls as the built-in cards, so there is no editor element of our own to maintain. Use
+   `expandable` groups for the labels and the actions, `computeLabel` and `computeHelper` for
+   translated labels, and `assertConfig` to fall back to YAML for configs the form cannot show.
+9. **Register `getEntitySuggestion`** in the `window.customCards` entry so the card is suggested
+   for lock entities, and set `preview: true` with a stub config that works in any home.
+
+## 3. Phases
+
+Each phase ends with a check that must pass before the next one starts.
+
+### Phase 1: Scaffold
+
+- TypeScript, Lit, Vite, Vitest, ESLint, Prettier, strict `tsc`.
+- Dev container with a Home Assistant instance and fixture entities for nuki_ng, the built-in
+  `nuki` integration and the Opener.
+- Project scripts refuse to start without `/.dockerenv`; `GUIDE_ALLOW_HOST=1` overrides.
+
+Done when: an empty card builds and loads in the container's Home Assistant.
+
+**Done on 2026-12-17.** How to use it:
+
+- Start: `docker compose -f .devcontainer/docker-compose.yml up -d`, or "Reopen in Container"
+  in VS Code. Containers: `nuki-ring-card-dev-1` (Node) and `nuki-ring-card-homeassistant-1`.
+- Inside the dev container: `npm run check` (types, lint, tests, build), `npm run dev`
+  (rebuild on change), `npm run ha:onboard` (once per fresh Home Assistant volume).
+- Home Assistant: <http://127.0.0.1:8123/nuki-dev/0>, no login from the host (user `dev`,
+  password `dev-dev-dev` if asked). Reload the browser after a build.
+- Fixtures: `lock.wohnung` (Smart Lock) and `lock.haustur` (Opener) from the stand-in
+  `nuki_ng` integration in `dev/ha/custom_components`, and `lock.keller` (lock entity only).
+  The `nuki_ng.simulate` action puts a device into any Nuki or door state.
+- The stand-in matches the reference install (registry export of 2026-12-17): same entity IDs,
+  friendly names, device names, model strings and feature flags, including the entities the
+  card does not read (battery, RSSI, firmware, `..._locked`). Only the Nuki IDs are invented.
+
+Findings from the reference install that phase 2 builds on:
+
+- Models are `Nuki Smart Lock` and `Nuki Opener`; `model_id` is empty. `device_type: auto` can
+  read the model, with the continuous-mode switch as a second signal.
+- The lock was renamed: the device is "Nuki Wohnung", so the sensors are
+  `sensor.nuki_wohnung_*`, but the lock is `lock.wohnung`. Discovery must go through the
+  device, never by building sensor IDs from the lock's ID.
+- Siblings end in `_state`, `_door_state` and `_continuous_mode`. `_door_security_state` also
+  ends in `_state`, so match the longest suffix first. Still to check in the nuki_ng source:
+  whether the entities carry a more stable marker than the entity ID (a user can rename it).
+- Never pick `binary_sensor.*_door_open` or `binary_sensor.*_locked`.
+- The Opener has no door sensors. The Smart Lock has a battery sensor (for the v1.1 badge).
+
+### Phase 2: Core logic, no UI
+
+- Pure state resolver from spec section 3.2, table-driven tests.
+- Sibling discovery from the entity and device registry (spec section 4).
+- Pending state machine with timeout (spec section 3.3).
+
+Done when: acceptance criteria 2, 3 and 5 pass as unit tests.
+
+**Done on 2026-12-17.** 92 unit tests; the logic modules are at 100% line coverage. Criteria
+1 to 5 are covered at the logic level in `test/model.test.ts`. Also checked in the container's
+Home Assistant: discovery finds the right siblings from `hass.entities` and `hass.devices`,
+and door state unknown, door opened, motor blocked, continuous mode and boot run resolve as
+specified. The placeholder card prints the resolved values as text until phase 3.
+
+Modules: `src/resolve.ts` (state resolution), `src/discovery.ts` (siblings and device type),
+`src/pending.ts` (transition flash), `src/model.ts` (glue).
+
+Decisions taken in this phase, beyond or against the spec:
+
+- **A deactivated door sensor counts as no door sensor** (no line, no warning). The spec
+  (3.2, rule 8) lists it as a warning, but with auto-discovery every lock without a door
+  sensor would then show a permanent warning. "Removed" stays a warning.
+- **`door_entity` may be a `binary_sensor`** (on = open, off = closed). That gives users of
+  the built-in integration a door state. Discovery never picks one by itself.
+- **The flash also ends when the state sensor settles**, not only the lock entity. An
+  unlatch from "unlocked" never changes the lock entity; without this it would flash until
+  the timeout. Without a state sensor it still does: phase 4 decides whether such an action
+  starts a flash at all.
+- **Opener "boot run" is checked before "locked"**, because the lock entity still says locked
+  while the Opener boots.
+- **"unlatched" and "lock 'n' go" are always shown** as the text; no option for it.
+- Discovery matches siblings on the lock's device by entity ID suffix, then by name. The
+  nuki_ng source confirms there is no more stable marker a card can see.
+
+Open for later phases:
+
+- There is no way yet to turn off a discovered sibling (e.g. hide the door line's source).
+  `show_door_line: false` covers the visible part; decide in phase 5 if more is needed.
+- Home Assistant serves `/local/` with a 31-day cache. In the dev instance, reload with
+  Ctrl+F5 after a build. Marketplace installs get a version in the URL, so users are fine.
+
+### Phase 3: Card
+
+- SVG rings, scaling with a 1:1 aspect ratio, theme variables, reduced motion.
+- `getGridOptions()`, `getCardSize()`.
+- Error and unavailable rendering, accessibility.
+
+Done when: every state shows correctly on the local grid page in light and dark themes.
+
+**Done on 2026-12-17.** 116 tests. Checked by screenshot: every state in both themes on the
+preview page, the dashed ring with reduced motion, four sizes, and the three fixture cards in
+a sections view of the container's Home Assistant.
+
+- Preview page: `npm run demo` in the dev container, then <http://127.0.0.1:5173/demo/>.
+  It reuses the test fixtures (`test/fixtures.ts`) and lists its cases in `demo/demo.ts`.
+- `npm run dev` now runs `scripts/dev.mjs`, which polls `src` and rebuilds. File change
+  events do not cross the Windows-to-container mount, so the bundler's own watch mode never
+  fires; the preview server polls for the same reason.
+- Files: `src/nuki-ring-card.ts` (element), `src/styles.ts`, `src/localize.ts` (`en`, `de`).
+
+Decisions taken in this phase:
+
+- **"Locked", "Unlocked" and "Unavailable" come from Home Assistant**
+  (`hass.formatEntityState`), so they are right in every language it has. The card's own
+  strings cover the rest, capitalised to match. The spec's examples were lower case.
+- **Geometry measured from two Nuki app screenshots** (2026-12-17) and matched: stroke 5.4 %
+  of the ring's outer diameter, gap and door-open arc 90° (the spec said about 60°), straight
+  ends, door-open track at 15 % of the ring colour, label 9.1 % of the diameter in regular
+  weight. Blocked and unavailable use 40 % so they stay readable as a ring.
+- **With the door open, the ring keeps the lock's word and the line below says "Door open"**,
+  as the app does. The spec's `door_open` label is gone, and so is its override.
+- **A Smart Lock in transition says so in the ring**: "Locking", "Unlocking", "Opening"
+  (Home Assistant's own words for these lock states), while the ring of the state before
+  flashes. This holds for a transition the lock reports and for a pending action from the
+  card; the pending state now carries the action for that (`Pending.action`). The Opener
+  keeps its label, except "Open" for a pending buzz.
+- Not matched to the app: the app writes states in lower case ("unlocked") and sets the name
+  much larger than the card does; the card keeps Home Assistant's capitalisation and type
+  sizes for the name and the door line. Capitalisation as in Home Assistant was confirmed by
+  the owner on 2026-12-17.
+- **`show_door_line: false` hides door warnings too.** The door-open ring still appears.
+- **No door warning while the lock itself is unavailable.**
+- **The card updates only when one of its own entities changes** (`shouldUpdate` on `hass`).
+  This replaces spec change 2 (the `states` context): same effect, works on every version.
+- **Masonry views get a fixed 180 px ring**; sections and panel views scale it to the space.
+  The size comes from CSS container queries, with a fixed-size fallback.
+- **Accessibility so far**: the state is real text, the drawing is hidden from screen
+  readers, the warning has an icon as well as a colour, the name has a tooltip when cut off.
+  Button role, keyboard and focus ring come with the actions in phase 4.
+- `labels:` overrides already work (planned for phase 6); the German strings still need a
+  review by a native speaker in phase 6.
+
+### Phase 4: Actions
+
+- Tap, double tap, hold, confirmation, haptics.
+- No action while unavailable or blocked, except more-info.
+
+Done when: acceptance criteria 1 and 4 pass against the container's Home Assistant.
+
+**Done on 2026-12-17.** 200 tests. Checked against the container's Home Assistant with real
+mouse input on the dashboard, in German:
+
+| Step | Result |
+| --- | --- |
+| Smart Lock locked, tap | "Unlocking" and flash after about 250 ms (the double-tap wait), "Unlocked" when the state arrives; `lock.unlock` sent |
+| Smart Lock unlocked, tap | "Locking" and flash, "Locked" after 5 s; `lock.lock` sent |
+| Smart Lock, double tap | No function: the first tap acts, the second is ignored while the ring flashes |
+| Smart Lock, hold | `lock.open` sent at once, no dialog: "Opening", "Unlatched", "Unlocked" |
+| Smart Lock, hold with `confirmation: true` in the config | Home Assistant's dialog "Open the door Wohnung?"; Cancel sends nothing; OK sends `lock.open` |
+| Smart Lock, motor blocked | Tap, double tap and hold send nothing and open no dialog |
+| Opener, tap twice | "Online", "Ring to Open", "Online", no flash; `lock.unlock`, `lock.lock` sent |
+| Opener, double tap (from online and from Ring to Open) | "Continuous mode"; `switch.turn_on` sent; a tap then sends `lock.lock`, back to "Online", switch off |
+| Opener, hold | `lock.open` sent at once, no dialog: "Open", back to "Online" |
+| Lock entity only | Tap toggles, no flash needed (state arrives at once) |
+| `more-info`, action on another entity, `navigate` | Dialog opens; the action and the navigation are run by Home Assistant |
+
+Decisions taken while building:
+
+- **Defaults (set by the owner on 2026-12-17).** Smart Lock: tap unlocks when locked and
+  locks when unlocked, hold unlatches, double tap has no function. Opener: tap switches Ring
+  to Open on; double tap switches continuous mode on; a tap in either mode goes back to
+  online; hold opens. No gesture asks for confirmation by default. Each can be replaced
+  by `tap_action`, `double_tap_action`, `hold_action`, and all three must be configurable
+  in the editor (phase 5).
+- **Continuous mode.** Double tap turns the continuous mode switch on, so the default exists
+  only when that entity is found. Leaving it is `lock.lock`: nuki_ng ends continuous mode
+  when the Opener is locked. The fixture now does the same.
+- **What the card runs itself.** `toggle` and `lock.lock`, `lock.unlock`, `lock.open` on the
+  card's own lock, because only these can start the flash. Everything else (`navigate`, `url`,
+  actions on other entities) is handed to Home Assistant with the `hass-action` event;
+  `more-info` with `hass-more-info`. These are never blocked.
+- **When nothing is sent.** Unavailable, blocked, while the ring flashes (one action at a
+  time).
+- **Flash.** Starts with the action, not with the lock's answer. Ends when the lock leaves its
+  state, when the state sensor settles, or after `pending_timeout` (30 s). A lock action that
+  changes nothing (lock while locked) is sent without a flash. An unlatch from "unlocked"
+  with no state sensor flashes for 5 s at most, because nothing will report its end. A failed
+  action ends the flash and gives the failure haptic.
+- **Confirmation.** Off by default (owner's decision); on with `confirmation` on an action.
+  Home Assistant's own dialog through the card helpers, with the browser's
+  dialog as fallback. Text and exemptions from the action's `confirmation` are honoured.
+- **Gestures.** Hold is 500 ms; a second tap within 250 ms is a double tap. With a double-tap
+  action set (Opener), a single tap therefore acts 250 ms late; without one (Smart Lock) it
+  acts at once.
+  Moving more than 10 px cancels (scrolling). Enter and Space act as a tap; double tap and hold
+  have no keyboard equivalent yet.
+- **Accessibility.** The card is one button with a label made of name, state and door state.
+
+Known gaps:
+
+- With the door open, an action shows neither flash nor transition word; the ring only
+  changes when the new state arrives (door open takes priority in the resolver).
+- "Locking" reported by the lock without an action from this card is drawn from the
+  unlocked ring, also when the lock was already locked.
+
+### Phase 5: Editor and picker
+
+- `getConfigForm` with the full schema, including `tap_action`, `double_tap_action` and
+  `hold_action` (required by the owner), `getStubConfig` (first `lock.*` entity, with a fallback
+  when the home has none), `window.customCards` entry with `preview`, `documentationURL` and
+  `getEntitySuggestion`.
+- The `debug` option and its copyable block.
+
+Done when: acceptance criterion 6 passes.
+
+**Done on 2026-12-17.** 225 tests. Criterion 6 checked in the container's Home Assistant on a
+dashboard managed in the UI: the card is in the picker ("By card") with a live preview, the
+form opens, a change in the form shows in the preview, Save writes the card, and the card
+works on the dashboard. No YAML involved. Also checked there: the suggestion under
+"Community" when a Nuki lock is picked first ("By entity"), the German form, the ring texts
+written under `labels`, and the `debug` block.
+
+Decisions taken while building:
+
+- **Editor.** Home Assistant's built-in form editor through `getConfigForm`; the card ships
+  no editor element. Every option is in the form: entity (locks only), name, device type;
+  panels for interactions (the three actions, with Home Assistant's action picker), display,
+  entities and the ring texts; the diagnostics switch.
+- **Both open points are settled:** the three actions and the `labels` map fit the form.
+  Nothing is YAML-only.
+- **Toggles and defaults.** The form shows an option that was never set as "off", and a
+  card cannot change that with `getConfigForm`. So a card created in the UI gets
+  `show_door_line` and `flash_on_action` written out (flash: on for a Smart Lock, off for
+  an Opener, as detected for the chosen lock). For hand-written YAML without these keys
+  the helper text under each toggle states the default. Side effect: changing the entity
+  of an existing card from a Smart Lock to an Opener keeps the flash setting.
+- **Language of the form.** `getConfigForm` gets no `hass`; the language is read from Home
+  Assistant's root element, then from the document. Entity, name and the three actions use
+  Home Assistant's own words.
+- **Invalid YAML.** `assertConfig` sends a config the form would damage (wrong types,
+  unknown label keys) to the YAML editor.
+- **Card picker.** Starts with a Nuki lock if the home has one, any lock otherwise, and an
+  empty card ("Not found") in a home without locks; `entity: ""` is therefore accepted.
+- **Suggestion.** Only for locks from nuki_ng or the built-in nuki integration, or whose
+  device names Nuki as manufacturer or model. `getEntitySuggestion` exists since Home
+  Assistant 2026.6; older versions ignore it.
+- **Preview and edit mode.** The card stays fully functional there, like Home Assistant's
+  own cards (owner's decision on 2026-12-17; a first version sent nothing while Home
+  Assistant's `preview` mark was set).
+- **`debug`.** A block under the ring with a Copy button: versions, language, the entities
+  with their states and how they were found, and the resolved view. No tokens, addresses or
+  user names. In a small grid cell the block scrolls and squeezes the ring; it is meant to
+  be switched on only to report a problem.
+
+Not checked: the clipboard itself in a real browser (the headless browser refuses it; the
+copy is covered by a unit test), and the form on a phone.
+
+### Phase 6: Translations
+
+- Locale files for `en` and `de`, label overrides from the card config.
+- A lint that fails on a key missing from any locale.
+
+Done when: the card and editor show no hard-coded string in either language.
+
+**Done on 2026-12-17.** 235 tests. Checked in the container's Home Assistant with the user's
+language set to German: card, editor form and panel titles are German; the built file holds
+both languages.
+
+- **Files.** `src/translations/en.json` and `de.json`, 65 keys each, flat keys
+  (`door.open`, `editor.state_entity.helper`). A community language is one new file named
+  after its language tag (`fr.json`, `pt-br.json`); it is picked up at build time with no
+  other change.
+- **Fallback.** Language with region, then the language alone, then English, key by key, so
+  a language file that is behind shows English for the missing strings only.
+- **Lint.** `scripts/check-translations.mjs`, part of `npm run lint`: fails on a missing
+  key, a key that English lacks, an empty string, a lost `{placeholder}` and a badly named
+  file. Tried on a broken copy: all five are reported. The type check also fails when the
+  resolver gains a label or door state without an English string.
+- **Nothing hard-coded is left** on the card or in the editor: config errors, the reasons
+  the form falls back to YAML and the description in the card picker moved to the files.
+  They are shown in the page's language, since no `hass` is at hand there.
+- **Left in English on purpose:** the product name "Nuki Ring Card", option names inside
+  error messages (`pending_timeout`), the `debug` block (it is read by whoever handles the
+  bug report) and the console banner.
+- **State words** for locked, unlocked, unavailable, locking, unlocking and opening still
+  come from Home Assistant, in every language it has. The card's own entries for them only
+  name the fields under "Text in the ring".
+- **German.** Reviewed against Home Assistant's German and the Nuki app's terms; changed
+  "Verriegeln / Entriegeln / Öffnen" to "Wird verriegelt / Wird entriegelt / Wird geöffnet"
+  as Home Assistant has them. The Smart Lock's "unlatched" is "Falle gezogen", not "Geöffnet": the owner pointed out
+  that "Geöffnet" above "Tür geschlossen" makes no sense. The Opener's "open" stays
+  "Geöffnet"; it has no door line. While the latch is being pulled the ring says "Unlatching" / "Falle wird gezogen"
+  (owner's choice, the Nuki app says "Falle ziehen"); this word is the card's own, no
+  longer Home Assistant's "Opening" / "Wird geöffnet". The label key is `unlatching`.
+  The same holds for the hold hint in the editor and the optional confirmation: a Smart
+  Lock unlatches ("Unlatch {name}?"), only the Opener triggers a door opener. No text says
+  that the card opens a door. A read-through of the rest by the owner is still wanted.
+
+### Phase 7: Tests to Gold
+
+- Component tests for the card and the editor.
+- Coverage gate at 95% in CI.
+
+Done when: CI fails below the gate and passes on the main branch.
+
+**Built on 2026-12-17; the CI half of "done" is still open.** 244 tests in 11 files.
+Coverage: 98.8% statements, 97.6% branches, 98.9% functions, 100% lines.
+
+- **Gate.** 95% for statements, branches, functions and lines, set in `vite.config.ts`.
+  `npm run check` now runs the tests with coverage, so the gate applies locally and in CI
+  alike. Tried: with two test files left out, coverage falls to 81 to 88% and the run fails
+  with "does not meet global threshold (95%)".
+- **CI.** `.github/workflows/ci.yml` runs `npm ci` and `npm run check` on every push and
+  pull request, with `GUIDE_ALLOW_HOST=1` because CI has no dev container. **It has never
+  run:** the folder is not a git repository yet and nothing is pushed. "Passes on the main
+  branch" can only be confirmed after the first push (phase 9 at the latest).
+- **Component tests** cover the card (rendering, every state, sizes, language change), the
+  actions (tap, double tap, hold, confirmation, flash, failure), the editor form, the card
+  picker, the suggestion, the debug block and the translations.
+- **Not covered by tests, by nature:** real touch input, the clipboard, and Home
+  Assistant's own form and dialogs. Those were checked by hand-driven browser runs against
+  the container's Home Assistant in phases 4 to 6; they are not repeated automatically.
+- `src/types.ts` is left out of the coverage figures: it holds types only.
+
+### Phase 8: Documentation
+
+- README with screenshots, every option, examples, supported devices and integrations.
+- Troubleshooting, known limitations, install and removal instructions.
+- The Gold mapping table from section 1.
+- Live demo page on GitHub Pages.
+
+Done when: a non-technical reader can install, configure and remove the card from the README
+alone.
+
+### Phase 9: Release and listing
+
+- CI: lint, type check, tests, build, and the HACS action with `category: plugin`, on push,
+  pull request and nightly. It must pass with no check ignored.
+- `hacs.json` with `name` and `homeassistant` (minimum version).
+- Published GitHub releases (a tag alone is not enough) with `nuki-ring-card.js` attached and
+  release notes; users read the notes in the update dialog.
+- CODEOWNERS, issue templates, security policy, MIT licence.
+- README: images (the catalog checks for them), a My link install badge
+  (`hacs_repository` form, which reaches both HACS and the Marketplace), and the installation
+  section wrapped in `<!-- ha-marketplace:exclude-start -->` / `exclude-end` so it does not
+  show below the Marketplace's own install button.
+- On GitHub: description, topics, issues turned on.
+- Test install through "Add from link" in the Marketplace.
+
+Done when: acceptance criterion 7 passes and the card installs from a link on a clean Home
+Assistant.
+
+Catalog submission, after the first release:
+
+1. Fork `hacs/default`, branch from `master`.
+2. Add `kongo09/nuki-ring-card` to the `plugin` file, in alphabetical order.
+3. Open the pull request from the `kongo09` account (the owner must submit, and not from an
+   organisation). Fill in the template completely: checklist, link to the latest release, link
+   to a passing HACS action run without `ignore`. Do not request reviewers.
+4. Expect a wait of months. Until then the card is installable from the link.
+
+Never delete the repository while it is in the catalog; that blocks future submissions. Archive
+it or request removal instead.
+
+### Phase 10: Migration of the reference dashboard
+
+Spec section 10: swap the two `custom:button-card`s, then remove the templates, the helper and
+the pending steps in the script.
+
+Done when: the reference dashboard runs on the new card only.
+
+Phases 1 to 5 deliver a usable card. Phases 6 to 9 make it Gold-equivalent and publishable.
+
+## 4. Open points
+
+None block the start. To settle during the work:
+
+| Point | Decide by |
+|---|---|
+| Minimum Home Assistant version for `hacs.json`: depends on which APIs we end up using (`states` context, `getConfigForm` selectors, `getEntitySuggestion`) | Phase 9 |
+| ~~Whether every option fits the form schema~~ Settled in phase 5: every option is in the form | Done |

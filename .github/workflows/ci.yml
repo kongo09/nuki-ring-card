@@ -1,0 +1,30 @@
+# Type check, lint, translations, tests with the coverage gate, and build.
+# Runs on every push and pull request. CI has no dev container, so the guard in
+# scripts/guard.mjs is told that running on the host is intended.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GUIDE_ALLOW_HOST: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Fails when coverage drops below the gate set in vite.config.ts.
+      - run: npm run check

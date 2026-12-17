@@ -1,0 +1,44 @@
+{
+  "name": "nuki-ring-card",
+  "version": "0.0.0",
+  "description": "Ring lock card for Nuki Smart Locks and Openers in Home Assistant. Unofficial, not affiliated with Nuki.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kongo09/nuki-ring-card.git"
+  },
+  "scripts": {
+    "preinstall": "node scripts/guard.mjs",
+    "build": "node scripts/guard.mjs && vite build",
+    "dev": "node scripts/guard.mjs && node scripts/dev.mjs",
+    "typecheck": "node scripts/guard.mjs && tsc --noEmit",
+    "lint": "node scripts/guard.mjs && eslint . && prettier --check . && node scripts/check-translations.mjs",
+    "format": "node scripts/guard.mjs && prettier --write .",
+    "test": "node scripts/guard.mjs && vitest run",
+    "test:watch": "node scripts/guard.mjs && vitest",
+    "coverage": "node scripts/guard.mjs && vitest run --coverage",
+    "check": "npm run typecheck && npm run lint && npm run coverage && npm run build",
+    "demo": "node scripts/guard.mjs && vite --host 0.0.0.0 --port 5173 --strictPort",
+    "ha:onboard": "node scripts/guard.mjs && node scripts/ha-onboard.mjs"
+  },
+  "dependencies": {
+    "lit": "^3.3.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-lit": "^2.4.0",
+    "globals": "^17.15.0",
+    "happy-dom": "^21.0.4",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

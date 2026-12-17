@@ -1,0 +1,60 @@
+# Home Assistant configuration for the dev container. Test instance only.
+
+homeassistant:
+  name: Nuki card dev
+  auth_providers:
+    # Skips the login screen from the host and from the dev container.
+    - type: trusted_networks
+      trusted_networks:
+        - 127.0.0.1
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+      allow_bypass_login: true
+    - type: homeassistant
+
+http:
+frontend:
+  # Loads the built card on every page. No dashboard resource needed.
+  extra_module_url:
+    - /local/nuki-ring-card.js
+config:
+websocket_api:
+
+lovelace:
+  dashboards:
+    nuki-dev:
+      mode: yaml
+      title: Nuki card
+      icon: mdi:lock
+      show_in_sidebar: true
+      filename: dashboards/nuki-dev.yaml
+
+logger:
+  default: warning
+  logs:
+    custom_components.nuki_ng: debug
+
+# Fixture 1 and 2: a Smart Lock ("Wohnung") and an Opener ("Haustür") from a
+# stand-in for the nuki_ng custom integration. See dev/ha/custom_components.
+nuki_ng:
+
+# Fixture 3: a lock entity with nothing else, as the built-in nuki integration
+# gives it. No device, no state sensor, no door sensor.
+input_boolean:
+  keller_locked:
+    name: Keller locked
+    initial: true
+
+template:
+  - lock:
+      - name: Keller
+        unique_id: fixture_keller_lock
+        state: "{{ is_state('input_boolean.keller_locked', 'on') }}"
+        lock:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.keller_locked
+        unlock:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.keller_locked
