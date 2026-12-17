@@ -360,7 +360,9 @@ export class NukiRingCard extends LitElement {
       old.entities !== hass.entities ||
       old.devices !== hass.devices ||
       old.language !== hass.language ||
-      old.localize !== hass.localize
+      old.localize !== hass.localize ||
+      // Home Assistant's state texts can arrive after the first render.
+      old.formatEntityState !== hass.formatEntityState
     ) {
       return true;
     }

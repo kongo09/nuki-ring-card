@@ -9,6 +9,21 @@ const TEXT: Record<string, string> = {
   unavailable: "Unavailable",
 };
 
+// Home Assistant keeps the same formatter for as long as the language and
+// its texts stay the same; the card re-renders when it is replaced.
+const formatters = new Map<string, HomeAssistant["formatEntityState"]>();
+function formatterFor(language: string): HomeAssistant["formatEntityState"] {
+  let format = formatters.get(language);
+  if (!format) {
+    format = (stateObj, state) => {
+      const value = state ?? stateObj.state;
+      return language === "en" ? (TEXT[value] ?? value) : `${language}:${value}`;
+    };
+    formatters.set(language, format);
+  }
+  return format;
+}
+
 /** A fixture with Home Assistant's own formatting of entity states. */
 function ha(
   hass: HomeAssistant,
@@ -17,10 +32,7 @@ function ha(
 ): HomeAssistant {
   setStates(hass, states);
   hass.language = language;
-  hass.formatEntityState = (stateObj, state) => {
-    const value = state ?? stateObj.state;
-    return language === "en" ? (TEXT[value] ?? value) : `${language}:${value}`;
-  };
+  hass.formatEntityState = formatterFor(language);
   return hass;
 }
 
@@ -266,6 +278,16 @@ describe("updates", () => {
     card.hass = { ...hass, language: "de" };
     await card.updateComplete;
     expect(text(card, ".label")).toBe("Blockiert");
+  });
+
+  it("re-renders when Home Assistant's state texts arrive", async () => {
+    const hass = ha(smartLockHass());
+    const raw = { ...hass, formatEntityState: (_: unknown, state?: string) => state ?? "" };
+    const card = await mount("lock.wohnung", raw);
+    expect(text(card, ".label")).toBe("locked");
+    card.hass = { ...raw, formatEntityState: (_: unknown, state?: string) => `HA ${state ?? ""}` };
+    await card.updateComplete;
+    expect(text(card, ".label")).toBe("HA locked");
   });
 
   it("finds siblings once the states arrive", async () => {

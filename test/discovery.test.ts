@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveEntities } from "../src/discovery";
+import type { HomeAssistant } from "../src/types";
 import type { NukiRingCardConfig } from "../src/types";
 import {
   builtinDoorHass,
@@ -50,6 +51,72 @@ describe("discovery (spec 4)", () => {
     expect(picked).not.toContain("binary_sensor.nuki_wohnung_door_open");
     expect(picked).not.toContain("binary_sensor.nuki_wohnung_locked");
     expect(picked).not.toContain("sensor.nuki_wohnung_door_security_state");
+  });
+
+  describe('nuki_ng lock with "door" in its name', () => {
+    // nuki_ng builds its IDs from the device name: a lock called "Front door"
+    // has the state sensor sensor.nuki_front_door_state, which ends like a
+    // door sensor's ID.
+    const named = (extra: string[], model = "Nuki Smart Lock"): HomeAssistant => {
+      const ids = ["lock.front_door", ...extra];
+      const hass: HomeAssistant = { ...smartLockHass(), states: {}, entities: {}, devices: {} };
+      hass.devices.dev = { id: "dev", name: "Nuki Front door", model };
+      for (const id of ids) {
+        hass.entities[id] = { entity_id: id, device_id: "dev", platform: "nuki_ng" };
+        hass.states[id] = { entity_id: id, state: "x", attributes: {} };
+      }
+      return hass;
+    };
+
+    it("tells state and door sensor apart by the ID part the device shares", () => {
+      const hass = named([
+        "sensor.nuki_front_door_state",
+        "sensor.nuki_front_door_door_state",
+        "sensor.nuki_front_door_door_security_state",
+        "binary_sensor.nuki_front_door_battery_critical",
+      ]);
+      expect(resolveEntities(hass, config("lock.front_door"))).toMatchObject({
+        state: "sensor.nuki_front_door_state",
+        door: "sensor.nuki_front_door_door_state",
+        discovered: ["state", "door"],
+      });
+    });
+
+    it("takes an Opener's state sensor for the state, not for a door", () => {
+      const hass = named(
+        [
+          "sensor.nuki_front_door_state",
+          "sensor.nuki_front_door_rssi",
+          "switch.nuki_front_door_continuous_mode",
+        ],
+        "Nuki Opener",
+      );
+      expect(resolveEntities(hass, config("lock.front_door"))).toMatchObject({
+        state: "sensor.nuki_front_door_state",
+        door: undefined,
+        continuous: "switch.nuki_front_door_continuous_mode",
+        deviceType: "opener",
+      });
+    });
+
+    it("still tells the pair apart when nothing else is left on the device", () => {
+      const hass = named(["sensor.nuki_front_door_state", "sensor.nuki_front_door_door_state"]);
+      expect(resolveEntities(hass, config("lock.front_door"))).toMatchObject({
+        state: "sensor.nuki_front_door_state",
+        door: "sensor.nuki_front_door_door_state",
+      });
+    });
+
+    it("finds the door sensor alone when the state sensor is disabled", () => {
+      const hass = named([
+        "sensor.nuki_front_door_door_state",
+        "binary_sensor.nuki_front_door_locked",
+      ]);
+      expect(resolveEntities(hass, config("lock.front_door"))).toMatchObject({
+        state: undefined,
+        door: "sensor.nuki_front_door_door_state",
+      });
+    });
   });
 
   describe("built-in nuki integration", () => {

@@ -7,9 +7,14 @@
 //   device class "door". It has no state sensor and no continuous mode switch.
 //
 // nuki_ng gives the frontend nothing more stable than the entity ID and the
-// name (its unique IDs are not visible to cards), so siblings are matched by
-// ID suffix first and by name second. The lock's own ID is no guide: in the
-// reference install the lock is lock.wohnung, its sensors sensor.nuki_wohnung_*.
+// name (its unique IDs are not visible to cards). Its IDs are
+// "<domain>.nuki_<device name>_<what>", so a suffix alone can mislead: for a
+// lock called "Front door" the state sensor is sensor.nuki_front_door_state,
+// which also ends in "_door_state". So the card first works out the part the
+// device's entities share, from entities whose suffix cannot be mistaken, and
+// only then falls back to suffixes and names. The lock's own ID is no guide:
+// in the reference install the lock is lock.wohnung, its sensors
+// sensor.nuki_wohnung_*.
 
 import type { DeviceType, HomeAssistant, NukiRingCardConfig } from "./types";
 
@@ -53,6 +58,59 @@ const RULES: Rule[] = [
   { role: "continuous", domain: "switch", suffix: "_continuous_mode", name: "continuous mode" },
 ];
 
+// nuki_ng entities whose ID suffix cannot be part of a device name by accident
+// and cannot be taken for another entity's. They give the shared ID prefix.
+const ANCHORS: { domain: string; suffix: string }[] = [
+  { domain: "sensor", suffix: "_door_security_state" },
+  { domain: "sensor", suffix: "_firmware_version" },
+  { domain: "sensor", suffix: "_rssi" },
+  { domain: "binary_sensor", suffix: "_battery_critical" },
+  { domain: "binary_sensor", suffix: "_locked" },
+  { domain: "switch", suffix: "_continuous_mode" },
+];
+const EXACT: { role: Role; domain: string; suffix: string }[] = [
+  { role: "state", domain: "sensor", suffix: "_state" },
+  { role: "door", domain: "sensor", suffix: "_door_state" },
+  { role: "continuous", domain: "switch", suffix: "_continuous_mode" },
+];
+
+/** The object ID prefixes the device's entities share, e.g. "nuki_front_door". */
+function prefixesOf(entityIds: string[]): Set<string> {
+  const prefixes = new Set<string>();
+  for (const entityId of entityIds) {
+    const [domain = "", objectId = ""] = entityId.split(".", 2);
+    for (const anchor of ANCHORS) {
+      if (domain === anchor.domain && objectId.endsWith(anchor.suffix)) {
+        prefixes.add(objectId.slice(0, -anchor.suffix.length));
+      }
+    }
+  }
+  return prefixes;
+}
+
+/** nuki_ng siblings by their exact IDs, where the shared prefix is known. */
+function classifyByPrefix(entityIds: string[]): Partial<Record<Role, string>> {
+  const found: Partial<Record<Role, string>> = {};
+  const ids = new Set(entityIds);
+  for (const prefix of prefixesOf(entityIds)) {
+    for (const { role, domain, suffix } of EXACT) {
+      const entityId = `${domain}.${prefix}${suffix}`;
+      if (ids.has(entityId)) found[role] ??= entityId;
+    }
+  }
+  // No anchor, e.g. most entities disabled: "x_state" next to "x_door_state"
+  // still tells the two apart.
+  for (const entityId of entityIds) {
+    if (!entityId.startsWith("sensor.") || !entityId.endsWith("_door_state")) continue;
+    const state = `${entityId.slice(0, -"_door_state".length)}_state`;
+    if (ids.has(state)) {
+      found.state ??= state;
+      found.door ??= entityId;
+    }
+  }
+  return found;
+}
+
 function classify(entityId: string, name: string | undefined): Role | null {
   const [domain = "", objectId = ""] = entityId.split(".", 2);
   const rules = RULES.filter((rule) => rule.domain === domain);
@@ -81,15 +139,19 @@ function discoverSiblings(hass: RegistryView, lock: string): Partial<Record<Role
   const integration = integrationOf(hass, lock);
   if (!entry?.device_id || integration === undefined) return {};
 
-  const found: Partial<Record<Role, string>> = {};
+  // No state object: the entity is disabled, so there is nothing to read.
   const siblings = Object.values(hass.entities)
     .filter((e) => e !== undefined)
     .filter((e) => e.device_id === entry.device_id && e.platform === integration)
     .map((e) => e.entity_id)
+    .filter((entityId) => hass.states[entityId] !== undefined)
     .sort();
+  const found: Partial<Record<Role, string>> =
+    integration === NUKI_NG ? classifyByPrefix(siblings) : {};
+  const taken = new Set(Object.values(found));
   for (const entityId of siblings) {
+    if (taken.has(entityId)) continue;
     const stateObj = hass.states[entityId];
-    // No state object: the entity is disabled, so there is nothing to read.
     if (!stateObj) continue;
     const name = stateObj.attributes.friendly_name ?? hass.entities[entityId]?.name ?? undefined;
     const role =
