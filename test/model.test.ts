@@ -6,7 +6,14 @@ import { resolveEntities } from "../src/discovery";
 import { computeResolved } from "../src/model";
 import { isPendingDone, startPending, type Pending } from "../src/pending";
 import type { HomeAssistant } from "../src/types";
-import { builtinHass, openerHass, setStates, smartLockHass } from "./fixtures";
+import {
+  builtinDoorHass,
+  builtinHass,
+  builtinOpenerHass,
+  openerHass,
+  setStates,
+  smartLockHass,
+} from "./fixtures";
 
 const view = (hass: HomeAssistant, entity: string, pending?: Pending) =>
   computeResolved(hass, resolveEntities(hass, { type: "custom:nuki-ring-card", entity }), pending);
@@ -110,15 +117,51 @@ describe("criterion 5: built-in nuki, lock entity only", () => {
     expect(result.door).toBeUndefined();
     expect(result.doorWarning).toBe(false);
   });
+});
 
-  it("reads a configured door binary sensor", () => {
-    const hass = builtinHass();
-    setStates(hass, { "binary_sensor.keller_door": "on" });
-    const entities = resolveEntities(hass, {
-      type: "custom:nuki-ring-card",
-      entity: "lock.keller",
-      door_entity: "binary_sensor.keller_door",
+describe("built-in nuki, within what it reports", () => {
+  it("shows the door from the door sensor it finds", () => {
+    const hass = builtinDoorHass();
+    expect(view(hass, "lock.garten")).toMatchObject({ ring: "locked", door: "closed" });
+    setStates(hass, { "binary_sensor.garten": "on" });
+    expect(view(hass, "lock.garten")).toMatchObject({
+      ring: "door_open",
+      label: "locked",
+      door: "open",
+      doorWarning: false,
     });
-    expect(computeResolved(hass, entities)).toMatchObject({ ring: "door_open" });
+  });
+
+  it("warns, and never shows the door open, when the door sensor drops out", () => {
+    const hass = builtinDoorHass();
+    setStates(hass, { "binary_sensor.garten": "unavailable" });
+    expect(view(hass, "lock.garten")).toMatchObject({
+      ring: "locked",
+      door: "unavailable",
+      doorWarning: true,
+    });
+  });
+
+  it("shows the Opener online and in Ring to Open", () => {
+    const hass = builtinOpenerHass();
+    expect(view(hass, "lock.hof")).toMatchObject({ ring: "locked", label: "online" });
+    setStates(hass, { "lock.hof": "unlocked" });
+    expect(view(hass, "lock.hof")).toMatchObject({ ring: "unlocked", label: "rto_active" });
+  });
+
+  it("shows continuous mode only when the card remembers starting it", () => {
+    const hass = builtinOpenerHass();
+    setStates(hass, { "lock.hof": "unlocked" });
+    const entities = resolveEntities(hass, { type: "custom:nuki-ring-card", entity: "lock.hof" });
+    expect(computeResolved(hass, entities, undefined, true)).toMatchObject({
+      ring: "unlocked",
+      label: "continuous",
+    });
+  });
+
+  it("is unavailable for a motor block: the integration reports no more", () => {
+    const hass = builtinDoorHass();
+    setStates(hass, { "lock.garten": "unavailable" });
+    expect(view(hass, "lock.garten")).toMatchObject({ ring: "unavailable", actionable: false });
   });
 });

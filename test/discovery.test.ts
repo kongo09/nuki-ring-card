@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { resolveEntities } from "../src/discovery";
 import type { NukiRingCardConfig } from "../src/types";
-import { builtinHass, merge, openerHass, setStates, smartLockHass } from "./fixtures";
+import {
+  builtinDoorHass,
+  builtinHass,
+  builtinOpenerHass,
+  merge,
+  openerHass,
+  setStates,
+  smartLockHass,
+} from "./fixtures";
 
 const config = (entity: string, extra: Partial<NukiRingCardConfig> = {}): NukiRingCardConfig => ({
   type: "custom:nuki-ring-card",
@@ -19,6 +27,7 @@ describe("discovery (spec 4)", () => {
       door: "sensor.nuki_wohnung_door_state",
       continuous: undefined,
       deviceType: "smartlock",
+      integration: "nuki_ng",
       discovered: ["state", "door"],
     });
   });
@@ -30,6 +39,7 @@ describe("discovery (spec 4)", () => {
       door: undefined,
       continuous: "switch.nuki_haustur_continuous_mode",
       deviceType: "opener",
+      integration: "nuki_ng",
       discovered: ["state", "continuous"],
     });
   });
@@ -42,15 +52,67 @@ describe("discovery (spec 4)", () => {
     expect(picked).not.toContain("sensor.nuki_wohnung_door_security_state");
   });
 
-  it("does not discover for the built-in integration", () => {
-    expect(resolveEntities(all(), config("lock.keller"))).toEqual({
-      lock: "lock.keller",
-      state: undefined,
-      door: undefined,
-      continuous: undefined,
-      deviceType: "smartlock",
-      discovered: [],
+  describe("built-in nuki integration", () => {
+    const core = () => merge(all(), builtinDoorHass(), builtinOpenerHass());
+
+    it("finds the door sensor by its device class", () => {
+      expect(resolveEntities(core(), config("lock.garten"))).toEqual({
+        lock: "lock.garten",
+        state: undefined,
+        door: "binary_sensor.garten",
+        continuous: undefined,
+        deviceType: "smartlock",
+        integration: "nuki",
+        discovered: ["door"],
+      });
     });
+
+    it("takes no battery sensor for a door sensor", () => {
+      expect(resolveEntities(core(), config("lock.keller"))).toEqual({
+        lock: "lock.keller",
+        state: undefined,
+        door: undefined,
+        continuous: undefined,
+        deviceType: "smartlock",
+        integration: "nuki",
+        discovered: [],
+      });
+    });
+
+    it("knows the Opener by its model, without a switch", () => {
+      expect(resolveEntities(core(), config("lock.hof"))).toEqual({
+        lock: "lock.hof",
+        state: undefined,
+        door: undefined,
+        continuous: undefined,
+        deviceType: "opener",
+        integration: "nuki",
+        discovered: [],
+      });
+    });
+
+    it("stays on the lock's own device and integration", () => {
+      // The door sensor of another lock, and a door sensor from elsewhere
+      // that was moved to this device, are not this lock's.
+      const hass = core();
+      const foreign = hass.entities["binary_sensor.garten"];
+      if (!foreign) throw new Error("fixture");
+      hass.entities["binary_sensor.garten"] = {
+        ...foreign,
+        platform: "zha",
+        device_id: "dev_keller",
+      };
+      expect(resolveEntities(hass, config("lock.keller")).door).toBeUndefined();
+      expect(resolveEntities(hass, config("lock.garten")).door).toBeUndefined();
+    });
+  });
+
+  it("names no integration for a lock from elsewhere", () => {
+    const hass = builtinHass();
+    const entry = hass.entities["lock.keller"];
+    if (!entry) throw new Error("fixture");
+    hass.entities["lock.keller"] = { ...entry, platform: "template" };
+    expect(resolveEntities(hass, config("lock.keller")).integration).toBeUndefined();
   });
 
   it("copes with a lock that is in no registry", () => {

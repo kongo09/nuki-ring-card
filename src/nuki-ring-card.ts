@@ -6,11 +6,13 @@ import {
   hasAction,
   lockActionOf,
   serviceData,
+  startsContinuous,
   willChange,
   type Gesture,
 } from "./actions";
 import { debugText } from "./debug";
-import { resolveEntities, type CardEntities } from "./discovery";
+import { nextHint, startHint, type ContinuousHint } from "./continuous";
+import { NUKI_CORE, resolveEntities, type CardEntities } from "./discovery";
 import { configForm, entitySuggestion, stubConfig, type ConfigForm } from "./editor";
 import { Gestures } from "./gestures";
 import { localize, pageLanguage } from "./localize";
@@ -82,6 +84,15 @@ export class NukiRingCard extends LitElement {
   /** An action from this card that the lock has not completed yet. */
   @state() private _pending?: Pending;
 
+  /** Built-in nuki, Opener: the card switched continuous mode on itself. */
+  @state() private _continuousHint?: ContinuousHint;
+
+  /**
+   * Built-in nuki, Opener: "lock" was sent and the Opener is still unlocked,
+   * so it is probably in continuous mode, which "lock" does not end.
+   */
+  private _lockTried = false;
+
   private _pendingTimeoutS = DEFAULT_PENDING_TIMEOUT_S;
 
   private _pendingTimer?: ReturnType<typeof setTimeout>;
@@ -141,8 +152,14 @@ export class NukiRingCard extends LitElement {
 
   private _actionFor(gesture: Gesture): ActionConfig {
     if (!this._config || !this.hass) return { action: "none" };
-    const { deviceType, continuous } = this._getEntities(this.hass, this._config);
-    return actionFor(this._config, deviceType, gesture, continuous);
+    const entities = this._getEntities(this.hass, this._config);
+    return actionFor(
+      this._config,
+      entities.deviceType,
+      gesture,
+      entities.continuous,
+      entities.integration === NUKI_CORE ? entities.lock : undefined,
+    );
   }
 
   private _clearPending(): void {
@@ -176,6 +193,11 @@ export class NukiRingCard extends LitElement {
 
     const entities = this._getEntities(hass, config);
     const lockAction = lockActionOf(action, entities.lock);
+    // The built-in integration cannot report the Opener's continuous mode.
+    const coreOpener =
+      entities.integration === NUKI_CORE &&
+      entities.deviceType === "opener" &&
+      entities.continuous === undefined;
     if (lockAction === undefined) {
       this._haptic("light");
       if (action.action === "more-info") {
@@ -187,6 +209,11 @@ export class NukiRingCard extends LitElement {
           }),
         );
         return;
+      }
+      if (coreOpener && startsContinuous(action, entities.lock)) {
+        // Nothing reports continuous mode with this integration: remember it.
+        this._continuousHint = startHint(Date.now());
+        this._lockTried = false;
       }
       // Anything else (navigate, url, an action on another entity) is Home
       // Assistant's to run, with its own confirmation handling.
@@ -201,7 +228,7 @@ export class NukiRingCard extends LitElement {
     }
 
     // From here on the action moves the lock.
-    const view = computeResolved(hass, entities, this._pending);
+    const view = this._view(hass, entities);
     // Unavailable or blocked: nothing to send. Flashing: one thing at a time.
     if (!view.actionable || view.flash) return;
     const service: PendingAction | undefined = lockAction === "toggle" ? view.toggle : lockAction;
@@ -240,6 +267,26 @@ export class NukiRingCard extends LitElement {
     }
 
     try {
+      // With the built-in integration, "lock" ends Ring to Open but not
+      // continuous mode. When the card knows or suspects continuous mode, it
+      // ends that instead; the two never go out together, as the Bridge takes
+      // one action at a time.
+      const endContinuous =
+        coreOpener && service === "lock" && (this._continuousHint !== undefined || this._lockTried);
+      if (endContinuous) {
+        // The remembered continuous mode stays until the Opener reports
+        // online: no "Ring to Open" in between, and a tap that failed can
+        // be repeated.
+        this._lockTried = false;
+        await hass.callService(
+          "nuki",
+          "set_continuous_mode",
+          { enable: false },
+          { entity_id: entities.lock },
+        );
+        return;
+      }
+      if (coreOpener && service === "lock" && lockState === "unlocked") this._lockTried = true;
       await hass.callService("lock", service, serviceData(action), { entity_id: entities.lock });
     } catch {
       // Home Assistant shows the error itself; the card stops waiting.
@@ -248,16 +295,26 @@ export class NukiRingCard extends LitElement {
     }
   }
 
+  private _view(hass: HomeAssistant, entities: CardEntities): Resolved {
+    return computeResolved(hass, entities, this._pending, this._continuousHint !== undefined);
+  }
+
   // The flash ends as soon as the lock has moved on.
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("hass") || !this.hass || !this._config) return;
     const pending = this._pending;
-    if (!pending || !changed.has("hass") || !this.hass || !this._config) return;
+    const hint = this._continuousHint;
+    if (!pending && !hint && !this._lockTried) return;
     const entities = this._getEntities(this.hass, this._config);
     const lockState = this.hass.states[entities.lock]?.state;
-    const nukiState = entities.state ? this.hass.states[entities.state]?.state : undefined;
-    if (isPendingDone(pending, lockState, nukiState, Date.now(), this._pendingTimeoutS)) {
-      this._clearPending();
+    if (pending) {
+      const nukiState = entities.state ? this.hass.states[entities.state]?.state : undefined;
+      if (isPendingDone(pending, lockState, nukiState, Date.now(), this._pendingTimeoutS)) {
+        this._clearPending();
+      }
     }
+    if (hint) this._continuousHint = nextHint(hint, lockState, Date.now());
+    if (lockState === "locked") this._lockTried = false;
   }
 
   public getCardSize(): number {
@@ -341,7 +398,15 @@ export class NukiRingCard extends LitElement {
     const config = this._config;
     if (!hass || !config?.debug) return nothing;
     const entities = this._getEntities(hass, config);
-    const text = debugText(CARD_VERSION, hass, config, entities, view, this._pending);
+    const text = debugText(
+      CARD_VERSION,
+      hass,
+      config,
+      entities,
+      view,
+      this._pending,
+      this._continuousHint !== undefined,
+    );
     return html`
       <div class="debug">
         <button type="button" @click=${() => void this._copyDebug(text)}>
@@ -385,7 +450,7 @@ export class NukiRingCard extends LitElement {
       return nothing;
     }
     const lock = hass.states[config.entity];
-    const view = computeResolved(hass, this._getEntities(hass, config), this._pending);
+    const view = this._view(hass, this._getEntities(hass, config));
     const name = config.name ?? lock?.attributes.friendly_name ?? config.entity;
     const label = this._labelText(view, lock);
     const doorText =

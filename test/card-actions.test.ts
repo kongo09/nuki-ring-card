@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DOUBLE_TAP_MS, HOLD_MS } from "../src/gestures";
 import { CARD_TAG, type NukiRingCard } from "../src/nuki-ring-card";
 import type { HomeAssistant, NukiRingCardConfig } from "../src/types";
-import { builtinHass, openerHass, setStates, smartLockHass } from "./fixtures";
+import {
+  builtinDoorHass,
+  builtinHass,
+  builtinOpenerHass,
+  openerHass,
+  setStates,
+  smartLockHass,
+} from "./fixtures";
 
 type CallService = HomeAssistant["callService"];
 
@@ -428,6 +435,141 @@ describe("Opener (criterion 4)", () => {
     await tap(card);
     expect(flashing(card)).toBe(true);
     expect(label(card)).toBe("Online");
+  });
+});
+
+describe("built-in nuki integration", () => {
+  const HOF = "lock.hof";
+  const continuousOn = {
+    type: "hass-action",
+    detail: {
+      config: {
+        entity: HOF,
+        tap_action: {
+          action: "perform-action",
+          perform_action: "nuki.set_continuous_mode",
+          data: { enable: true },
+          target: { entity_id: HOF },
+        },
+      },
+      action: "tap",
+    },
+  };
+
+  it("Smart Lock: tap toggles, hold unlatches, the door sensor shows", async () => {
+    const G = "lock.garten";
+    const { card, call, update } = await mount(G, builtinDoorHass());
+    expect(card.shadowRoot?.querySelector(".secondary")?.textContent.trim()).toBe("Door closed");
+    await tap(card);
+    expect(call).toHaveBeenCalledExactlyOnceWith("lock", "unlock", {}, { entity_id: G });
+    expect(flashing(card)).toBe(true);
+    await update({ [G]: "unlocked" });
+    expect(flashing(card)).toBe(false);
+    await hold(card);
+    expect(call).toHaveBeenLastCalledWith("lock", "open", {}, { entity_id: G });
+  });
+
+  it("Opener: tap switches Ring to Open on and off", async () => {
+    const { card, call, update } = await mount(HOF, builtinOpenerHass());
+    expect(label(card)).toBe("Online");
+    await tap(card);
+    expect(call).toHaveBeenCalledExactlyOnceWith("lock", "unlock", {}, { entity_id: HOF });
+    await update({ [HOF]: "unlocked" });
+    expect(label(card)).toBe("Ring to Open");
+    await tap(card);
+    expect(call).toHaveBeenLastCalledWith("lock", "lock", {}, { entity_id: HOF });
+    await update({ [HOF]: "locked" });
+    expect(label(card)).toBe("Online");
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+
+  it("Opener: double tap starts continuous mode, the card remembers it, a tap ends it", async () => {
+    const { card, call, update, events } = await mount(HOF, builtinOpenerHass());
+    await doubleTap(card);
+    expect(events).toContainEqual(continuousOn);
+    expect(call).not.toHaveBeenCalled();
+
+    await update({ [HOF]: "unlocked" });
+    expect(label(card)).toBe("Continuous mode");
+    await tap(card);
+    // "lock" would leave continuous mode on with this integration.
+    expect(call).toHaveBeenCalledExactlyOnceWith(
+      "nuki",
+      "set_continuous_mode",
+      { enable: false },
+      { entity_id: HOF },
+    );
+    // Until the Opener answers, nothing else is claimed.
+    expect(label(card)).toBe("Continuous mode");
+    await update({ [HOF]: "locked" });
+    expect(label(card)).toBe("Online");
+
+    // Nothing is left over: the next tap is Ring to Open again.
+    await tap(card);
+    expect(call).toHaveBeenLastCalledWith("lock", "unlock", {}, { entity_id: HOF });
+  });
+
+  it("Opener: forgets continuous mode that was ended elsewhere", async () => {
+    const { card, call, update } = await mount(HOF, builtinOpenerHass());
+    await doubleTap(card);
+    await update({ [HOF]: "unlocked" });
+    await update({ [HOF]: "locked" });
+    expect(label(card)).toBe("Online");
+    await update({ [HOF]: "unlocked" });
+    expect(label(card)).toBe("Ring to Open");
+    await tap(card);
+    expect(call).toHaveBeenCalledExactlyOnceWith("lock", "lock", {}, { entity_id: HOF });
+  });
+
+  it("Opener: a second tap ends continuous mode the card did not know of", async () => {
+    // Continuous mode was started in the Nuki app: it looks like Ring to Open.
+    const { card, call, update } = await mount(HOF, builtinOpenerHass(), {}, { [HOF]: "unlocked" });
+    expect(label(card)).toBe("Ring to Open");
+    await tap(card);
+    expect(call).toHaveBeenCalledExactlyOnceWith("lock", "lock", {}, { entity_id: HOF });
+    // Still unlocked: "lock" ended Ring to Open at most.
+    await tap(card);
+    expect(call).toHaveBeenLastCalledWith(
+      "nuki",
+      "set_continuous_mode",
+      { enable: false },
+      { entity_id: HOF },
+    );
+    await update({ [HOF]: "locked" });
+    await update({ [HOF]: "unlocked" });
+    await tap(card);
+    expect(call).toHaveBeenLastCalledWith("lock", "lock", {}, { entity_id: HOF });
+    expect(call).toHaveBeenCalledTimes(3);
+  });
+
+  it("Opener: a lock that worked leaves nothing behind", async () => {
+    const { card, call, update } = await mount(HOF, builtinOpenerHass(), {}, { [HOF]: "unlocked" });
+    await tap(card);
+    await update({ [HOF]: "locked" });
+    await update({ [HOF]: "unlocked" });
+    await tap(card);
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(call).toHaveBeenLastCalledWith("lock", "lock", {}, { entity_id: HOF });
+  });
+
+  it("Opener: a configured continuous mode entity takes over", async () => {
+    const hass = builtinOpenerHass();
+    hass.states["input_boolean.cm"] = {
+      entity_id: "input_boolean.cm",
+      state: "on",
+      attributes: {},
+    };
+    const { card, call } = await mount(
+      HOF,
+      hass,
+      { continuous_mode_entity: "input_boolean.cm" },
+      { [HOF]: "unlocked" },
+    );
+    expect(label(card)).toBe("Continuous mode");
+    await tap(card);
+    await tap(card);
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(call).toHaveBeenLastCalledWith("lock", "lock", {}, { entity_id: HOF });
   });
 });
 

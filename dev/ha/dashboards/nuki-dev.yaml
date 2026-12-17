@@ -28,13 +28,68 @@ views:
       - type: grid
         cards:
           - type: heading
-            heading: Lock entity only (built-in nuki)
+            heading: Built-in nuki Smart Lock
           - type: custom:nuki-ring-card
-            entity: lock.keller
+            entity: lock.garten
           - type: entities
             entities:
-              - lock.keller
-              - input_boolean.keller_locked
+              - lock.garten
+              - binary_sensor.garten
+      - type: grid
+        cards:
+          - type: heading
+            heading: Built-in nuki Opener
+          - type: custom:nuki-ring-card
+            entity: lock.hof
+          - type: entities
+            entities:
+              - lock.hof
+      - type: grid
+        cards:
+          - type: heading
+            heading: Simulate (built-in nuki)
+          - type: button
+            name: Door opened
+            icon: mdi:door-open
+            tap_action:
+              action: perform-action
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000003&doorsensorState=3 }
+          - type: button
+            name: Door closed
+            icon: mdi:door-closed
+            tap_action:
+              action: perform-action
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000003&doorsensorState=2 }
+          - type: button
+            name: Motor blocked
+            icon: mdi:lock-alert
+            tap_action:
+              action: perform-action
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000003&state=254 }
+          - type: button
+            name: Locked
+            icon: mdi:lock
+            tap_action:
+              action: perform-action
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000003&state=1 }
+          - type: button
+            name: Continuous mode from the Nuki app
+            icon: mdi:door-sliding-open
+            tap_action:
+              action: perform-action
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000004&mode=3&state=3 }
+          - type: button
+            name: Opener online
+            icon: mdi:door-sliding
+            tap_action:
+              action: perform-action
+              perform_action: rest_command.bridge_sim
+              data: { query: nukiId=400000004&mode=2&state=1 }
       - type: grid
         cards:
           - type: heading

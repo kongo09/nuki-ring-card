@@ -291,6 +291,7 @@ describe("debug option", () => {
         "door: open, warning: false",
         "actionable: true, toggle: unlock",
         "pending: none",
+        "continuous mode remembered by the card: no",
       ].join("\n"),
     );
   });

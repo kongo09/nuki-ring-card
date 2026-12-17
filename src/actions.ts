@@ -8,6 +8,9 @@ export type Gesture = "tap" | "double_tap" | "hold";
 
 const NONE: ActionConfig = { action: "none" };
 
+/** The built-in nuki integration's action for the Opener's continuous mode. */
+export const CONTINUOUS_ACTION = "nuki.set_continuous_mode";
+
 // Unlatch (Smart Lock) or buzz (Opener). No confirmation unless the config
 // asks for one: a hold is deliberate enough.
 const OPEN: ActionConfig = { action: "perform-action", perform_action: "lock.open" };
@@ -18,11 +21,15 @@ const OPEN: ActionConfig = { action: "perform-action", perform_action: "lock.ope
  * Smart Lock: tap locks or unlocks, hold unlatches, double tap does nothing.
  * Opener: tap switches Ring to Open on, and from Ring to Open or continuous
  * mode back to online; double tap switches continuous mode on; hold buzzes.
+ *
+ * Continuous mode is a switch with nuki_ng and an action on the lock with the
+ * built-in nuki integration; with neither, double tap does nothing.
  */
 function defaultAction(
   deviceType: DeviceType,
   gesture: Gesture,
   continuousEntity: string | undefined,
+  coreLock: string | undefined,
 ): ActionConfig {
   if (gesture === "tap") return { action: "toggle" };
   if (gesture === "hold") return OPEN;
@@ -31,6 +38,14 @@ function defaultAction(
       action: "perform-action",
       perform_action: "switch.turn_on",
       target: { entity_id: continuousEntity },
+    };
+  }
+  if (deviceType === "opener" && coreLock !== undefined) {
+    return {
+      action: "perform-action",
+      perform_action: CONTINUOUS_ACTION,
+      data: { enable: true },
+      target: { entity_id: coreLock },
     };
   }
   return NONE;
@@ -42,8 +57,12 @@ export function actionFor(
   deviceType: DeviceType,
   gesture: Gesture,
   continuousEntity?: string,
+  /** The lock, when it comes from the built-in nuki integration. */
+  coreLock?: string,
 ): ActionConfig {
-  return config[`${gesture}_action`] ?? defaultAction(deviceType, gesture, continuousEntity);
+  return (
+    config[`${gesture}_action`] ?? defaultAction(deviceType, gesture, continuousEntity, coreLock)
+  );
 }
 
 export function hasAction(action: ActionConfig): boolean {
@@ -76,6 +95,18 @@ export function lockActionOf(
   if (target === undefined) return service;
   const targets = Array.isArray(target) ? target : [target];
   return targets.length === 1 && targets[0] === lock ? service : undefined;
+}
+
+/** Whether the action switches continuous mode on for this lock (built-in nuki). */
+export function startsContinuous(action: ActionConfig, lock: string): boolean {
+  if (action.action !== "perform-action" && action.action !== "call-service") return false;
+  if ((action.perform_action ?? action.service) !== CONTINUOUS_ACTION) return false;
+  const data = action.data ?? action.service_data;
+  if (data?.enable !== true) return false;
+  const target = action.target?.entity_id ?? data.entity_id;
+  if (target === undefined) return true;
+  const targets = Array.isArray(target) ? target : [target];
+  return targets.includes(lock);
 }
 
 /** Extra data for the service call, e.g. a code; never the entity. */

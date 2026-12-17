@@ -38,23 +38,12 @@ logger:
 # stand-in for the nuki_ng custom integration. See dev/ha/custom_components.
 nuki_ng:
 
-# Fixture 3: a lock entity with nothing else, as the built-in nuki integration
-# gives it. No device, no state sensor, no door sensor.
-input_boolean:
-  keller_locked:
-    name: Keller locked
-    initial: true
-
-template:
-  - lock:
-      - name: Keller
-        unique_id: fixture_keller_lock
-        state: "{{ is_state('input_boolean.keller_locked', 'on') }}"
-        lock:
-          - action: input_boolean.turn_on
-            target:
-              entity_id: input_boolean.keller_locked
-        unlock:
-          - action: input_boolean.turn_off
-            target:
-              entity_id: input_boolean.keller_locked
+# Fixture 3 and 4: a Smart Lock ("Garten") and an Opener ("Hof") from Home
+# Assistant's built-in nuki integration, talking to the simulated Bridge in
+# dev/bridge. The integration is set up by "npm run ha:onboard".
+#
+# What the Bridge cannot be told through Home Assistant: door, motor block,
+# continuous mode started in the Nuki app.
+rest_command:
+  bridge_sim:
+    url: "http://bridge:8080/sim?{{ query }}"

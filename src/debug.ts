@@ -19,6 +19,7 @@ export function debugText(
   entities: CardEntities,
   view: Resolved,
   pending: Pending | undefined,
+  continuousRemembered: boolean,
 ): string {
   const stateOf = (id: string) => hass.states[id]?.state ?? "(no state)";
   const entry = hass.entities[entities.lock];
@@ -45,6 +46,7 @@ export function debugText(
     `door: ${view.door ?? "none"}, warning: ${String(view.doorWarning)}`,
     `actionable: ${String(view.actionable)}, toggle: ${view.toggle ?? "none"}`,
     `pending: ${pending ? `${pending.action ?? "?"} from ${pending.fromLock}` : "none"}`,
+    `continuous mode remembered by the card: ${continuousRemembered ? "yes" : "no"}`,
   );
   return lines.join("\n");
 }

@@ -13,6 +13,7 @@ interface EntitySpec {
   id: string;
   state: string;
   name: string;
+  deviceClass?: string;
 }
 
 function build(
@@ -26,7 +27,10 @@ function build(
     states[spec.id] = {
       entity_id: spec.id,
       state: spec.state,
-      attributes: { friendly_name: spec.name },
+      attributes: {
+        friendly_name: spec.name,
+        ...(spec.deviceClass ? { device_class: spec.deviceClass } : {}),
+      },
     };
     entities[spec.id] = { entity_id: spec.id, device_id: device?.id ?? null, platform };
   }
@@ -132,10 +136,72 @@ export function openerHass(): HomeAssistant {
   );
 }
 
-/** Built-in nuki integration: a lock and its door binary sensor, nothing else. */
+// The built-in nuki integration, as its source creates the entities (Home
+// Assistant 2026.12): the door sensor has no name of its own, so it is called
+// like the device; models are pynuki's strings run through capitalize().
+const CORE_MAKER = "Nuki Home Solutions GmbH";
+
+/** Built-in nuki: a Smart Lock without a door sensor (1.0, or sensor not set up). */
 export function builtinHass(): HomeAssistant {
-  return build("nuki", { id: "dev_keller", name: "Keller", model: "Nuki Smart Lock" }, [
-    { id: "lock.keller", state: "locked", name: "Keller" },
-    { id: "binary_sensor.keller_door", state: "off", name: "Keller Door" },
-  ]);
+  return build(
+    "nuki",
+    {
+      id: "dev_keller",
+      name: "Keller",
+      manufacturer: CORE_MAKER,
+      model: "Nuki smart lock 1.0/2.0",
+    },
+    [
+      { id: "lock.keller", state: "locked", name: "Keller" },
+      {
+        id: "binary_sensor.keller_battery",
+        state: "off",
+        name: "Keller Battery",
+        deviceClass: "battery",
+      },
+      { id: "sensor.keller_battery", state: "80", name: "Keller Battery", deviceClass: "battery" },
+    ],
+  );
+}
+
+/** Built-in nuki: a Smart Lock with its door sensor. */
+export function builtinDoorHass(): HomeAssistant {
+  return build(
+    "nuki",
+    {
+      id: "dev_garten",
+      name: "Garten",
+      manufacturer: CORE_MAKER,
+      model: "Nuki smart lock 3.0 (pro)",
+    },
+    [
+      { id: "lock.garten", state: "locked", name: "Garten" },
+      { id: "binary_sensor.garten", state: "off", name: "Garten", deviceClass: "door" },
+      {
+        id: "binary_sensor.garten_battery",
+        state: "off",
+        name: "Garten Battery",
+        deviceClass: "battery",
+      },
+      { id: "sensor.garten_battery", state: "64", name: "Garten Battery", deviceClass: "battery" },
+    ],
+  );
+}
+
+/** Built-in nuki: an Opener. No state sensor, no continuous mode switch. */
+export function builtinOpenerHass(): HomeAssistant {
+  return build(
+    "nuki",
+    { id: "dev_hof", name: "Hof", manufacturer: CORE_MAKER, model: "Nuki opener" },
+    [
+      { id: "lock.hof", state: "locked", name: "Hof" },
+      { id: "binary_sensor.hof_ring_action", state: "off", name: "Hof Ring Action" },
+      {
+        id: "binary_sensor.hof_battery",
+        state: "off",
+        name: "Hof Battery",
+        deviceClass: "battery",
+      },
+    ],
+  );
 }

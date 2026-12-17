@@ -82,14 +82,21 @@ Done when: an empty card builds and loads in the container's Home Assistant.
 **Done on 2026-12-17.** How to use it:
 
 - Start: `docker compose -f .devcontainer/docker-compose.yml up -d`, or "Reopen in Container"
-  in VS Code. Containers: `nuki-ring-card-dev-1` (Node) and `nuki-ring-card-homeassistant-1`.
+  in VS Code. Containers: `nuki-ring-card-dev-1` (Node), `nuki-ring-card-homeassistant-1`
+  and `nuki-ring-card-bridge-1` (simulated Nuki Bridge, since 2026-12-17).
 - Inside the dev container: `npm run check` (types, lint, tests, build), `npm run dev`
   (rebuild on change), `npm run ha:onboard` (once per fresh Home Assistant volume).
 - Home Assistant: <http://127.0.0.1:8123/nuki-dev/0>, no login from the host (user `dev`,
   password `dev-dev-dev` if asked). Reload the browser after a build.
 - Fixtures: `lock.wohnung` (Smart Lock) and `lock.haustur` (Opener) from the stand-in
-  `nuki_ng` integration in `dev/ha/custom_components`, and `lock.keller` (lock entity only).
-  The `nuki_ng.simulate` action puts a device into any Nuki or door state.
+  `nuki_ng` integration in `dev/ha/custom_components`. The `nuki_ng.simulate` action puts
+  a device into any Nuki or door state.
+- Fixtures for the built-in integration (since 2026-12-17, replacing the template lock
+  `lock.keller`): `lock.garten` (Smart Lock with door sensor) and `lock.hof` (Opener),
+  created by Home Assistant's own `nuki` integration talking to the simulated Bridge in
+  `dev/bridge/bridge.mjs`. `npm run ha:onboard` sets the integration up through its config
+  flow. The `rest_command.bridge_sim` action reaches what Home Assistant cannot do itself
+  (door, motor block, continuous mode started in the Nuki app).
 - The stand-in is written for this repository and holds none of nuki_ng's code. It bears that
   name because the card's discovery looks for the platform `nuki_ng`. Trimmed on 2026-12-17
   at the owner's request to what the card reads: per device the lock and the state sensor,
@@ -385,6 +392,47 @@ Coverage: 98.8% statements, 97.6% branches, 98.9% functions, 100% lines.
   Assistant's own form and dialogs. Those were checked by hand-driven browser runs against
   the container's Home Assistant in phases 4 to 6; they are not repeated automatically.
 - `src/types.ts` is left out of the coverage figures: it holds types only.
+
+### Built-in nuki integration (2026-12-17, after phase 7)
+
+The owner asked that the card work with Home Assistant's built-in `nuki` integration as
+well, within what that integration offers. Read from its source (Home Assistant 2026.12):
+it has a lock entity that is only ever locked, unlocked or unavailable; a door
+`binary_sensor` (device class `door`) when the lock's door sensor is active; and the
+actions `nuki.set_continuous_mode` and `nuki.lock_n_go`. It has no state sensor and no
+continuous mode switch.
+
+- **Discovery.** For a lock of platform `nuki` the card takes the `binary_sensor` with
+  device class `door` on the same device and platform as the door sensor. This replaces
+  "discovery never picks one by itself" from phase 2 for this integration. The Opener is
+  known by its device model ("Nuki opener").
+- **Defaults.** Tap and hold as with nuki_ng. Opener double tap performs
+  `nuki.set_continuous_mode` with `enable: true` on the lock entity.
+- **Continuous mode is remembered, not read.** The integration reports "unlocked" for Ring
+  to Open and continuous mode alike. The card shows "Continuous mode" when it switched it
+  on itself (`src/continuous.ts`), until the Opener is back to online. The memory lasts for
+  the page: after a reload, or when continuous mode was started elsewhere, the card shows
+  "Ring to Open".
+- **Ending continuous mode.** With this integration `lock.lock` on an Opener ends Ring to
+  Open only. A tap on a remembered continuous mode sends `nuki.set_continuous_mode` with
+  `enable: false` instead. Without the memory the first tap sends `lock.lock`; if the
+  Opener stays unlocked, the next tap ends continuous mode. The two are never sent together:
+  the Bridge takes one action at a time.
+- **Limits that stay,** for the README in phase 8: no "motor blocked", "unlatched" or
+  transition text from the lock itself (a blocked motor shows as unavailable); the Opener's
+  "open" is not shown; Ring to Open and continuous mode cannot be told apart after a reload.
+  A `state_entity` or `continuous_mode_entity` in the config lifts these where the user has
+  such an entity.
+- **Checked.** 268 tests in 12 files, coverage 98.9% statements, 97.9% branches, 99%
+  functions, 100% lines. Browser run with real mouse input against the built-in integration
+  and the simulated Bridge: ten scenarios (tap, hold, door opened and closed, motor block,
+  Ring to Open, continuous mode from the card and from outside, door opener); the eight
+  nuki_ng scenarios run again afterwards. Not checked against a real Bridge or real
+  hardware: the simulated Bridge follows the Bridge HTTP API as pynuki 1.6.3 uses it, and
+  that the Opener reports state "rto active" in continuous mode is an assumption (the
+  integration reads the mode either way).
+- Home Assistant logs "'lock' from integration nuki has a non string unique_id" at start.
+  That comes from the integration itself and has nothing to do with the card.
 
 ### Phase 8: Documentation
 

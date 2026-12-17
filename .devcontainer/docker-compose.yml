@@ -34,6 +34,15 @@ services:
       # The built card, served by Home Assistant at /local/nuki-ring-card.js.
       - ../dist:/config/www:ro
 
+  # A simulated Nuki Bridge, so Home Assistant's built-in nuki integration
+  # runs for real. Reached as "bridge:8080" inside this network only.
+  bridge:
+    image: node:22-alpine
+    restart: unless-stopped
+    command: node /bridge/bridge.mjs
+    volumes:
+      - ../dev/bridge:/bridge:ro
+
 volumes:
   node_modules:
   ha_config:

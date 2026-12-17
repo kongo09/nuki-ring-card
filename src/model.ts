@@ -9,6 +9,8 @@ export function computeResolved(
   hass: Pick<HomeAssistant, "states">,
   entities: CardEntities,
   pending?: Pending,
+  /** The card switched continuous mode on itself (see continuous.ts). */
+  continuousRemembered = false,
 ): Resolved {
   const stateOf = (entityId: string | undefined): string | undefined =>
     entityId === undefined ? undefined : hass.states[entityId]?.state;
@@ -24,7 +26,7 @@ export function computeResolved(
             state: stateOf(entities.door),
             binary: entities.door.startsWith("binary_sensor."),
           },
-    continuous: stateOf(entities.continuous),
+    continuous: continuousRemembered ? "on" : stateOf(entities.continuous),
     pendingFrom: pending?.fromLock,
     pendingAction: pending?.action,
   });

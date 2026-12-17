@@ -3,7 +3,14 @@
 // open http://127.0.0.1:5173/demo/.
 
 import "../src/nuki-ring-card";
-import { builtinHass, openerHass, setStates, smartLockHass } from "../test/fixtures";
+import {
+  builtinDoorHass,
+  builtinHass,
+  builtinOpenerHass,
+  openerHass,
+  setStates,
+  smartLockHass,
+} from "../test/fixtures";
 import type { HomeAssistant, NukiRingCardConfig } from "../src/types";
 
 // Stand-in for Home Assistant's <ha-card>: background, border, radius.
@@ -122,9 +129,23 @@ const GROUPS: [title: string, cases: Case[]][] = [
     ],
   ],
   [
-    "Lock entity only (built-in nuki)",
+    "Built-in nuki integration",
     [
-      { caption: "Locked", hass: builtinHass, entity: "lock.keller" },
+      { caption: "Smart Lock with door sensor", hass: builtinDoorHass, entity: "lock.garten" },
+      {
+        caption: "Door open",
+        hass: builtinDoorHass,
+        entity: "lock.garten",
+        states: { "binary_sensor.garten": "on" },
+      },
+      { caption: "Opener, online", hass: builtinOpenerHass, entity: "lock.hof" },
+      {
+        caption: "Opener, Ring to Open or continuous mode",
+        hass: builtinOpenerHass,
+        entity: "lock.hof",
+        states: { "lock.hof": "unlocked" },
+      },
+      { caption: "No door sensor, locked", hass: builtinHass, entity: "lock.keller" },
       {
         caption: "Unlocked",
         hass: builtinHass,

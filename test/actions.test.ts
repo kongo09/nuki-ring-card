@@ -5,6 +5,7 @@ import {
   hasAction,
   lockActionOf,
   serviceData,
+  startsContinuous,
   willChange,
 } from "../src/actions";
 import type { ActionConfig, NukiRingCardConfig } from "../src/types";
@@ -39,6 +40,22 @@ describe("defaults (spec 3.4)", () => {
     // No continuous mode entity: nothing to switch.
     expect(hasAction(actionFor(config(), "opener", "double_tap"))).toBe(false);
     expect(actionFor(config(), "opener", "hold")).toEqual(perform("lock.open"));
+  });
+
+  it("Opener on the built-in integration: double tap uses its continuous mode action", () => {
+    expect(actionFor(config(), "opener", "double_tap", undefined, "lock.hof")).toEqual({
+      action: "perform-action",
+      perform_action: "nuki.set_continuous_mode",
+      data: { enable: true },
+      target: { entity_id: "lock.hof" },
+    });
+    // A switch, where there is one, comes first.
+    expect(actionFor(config(), "opener", "double_tap", "switch.c", "lock.hof")).toMatchObject({
+      perform_action: "switch.turn_on",
+    });
+    expect(hasAction(actionFor(config(), "smartlock", "double_tap", undefined, "lock.hof"))).toBe(
+      false,
+    );
   });
 
   it("the config replaces a default", () => {
@@ -78,6 +95,42 @@ describe("lockActionOf", () => {
     [{ action: "perform-action" }],
   ] as [ActionConfig][])("%j is left to Home Assistant", (action) => {
     expect(lockActionOf(action, LOCK)).toBeUndefined();
+  });
+});
+
+describe("startsContinuous", () => {
+  const on = (extra: Partial<ActionConfig> = {}) =>
+    perform("nuki.set_continuous_mode", { data: { enable: true }, ...extra });
+
+  it("knows the default action and its spellings", () => {
+    expect(startsContinuous(on({ target: { entity_id: "lock.hof" } }), "lock.hof")).toBe(true);
+    expect(
+      startsContinuous(on({ target: { entity_id: ["lock.a", "lock.hof"] } }), "lock.hof"),
+    ).toBe(true);
+    expect(startsContinuous(on(), "lock.hof")).toBe(true);
+    expect(
+      startsContinuous(
+        {
+          action: "call-service",
+          service: "nuki.set_continuous_mode",
+          service_data: { enable: true, entity_id: "lock.hof" },
+        },
+        "lock.hof",
+      ),
+    ).toBe(true);
+  });
+
+  it("is not fooled by other actions", () => {
+    expect(startsContinuous(on({ target: { entity_id: "lock.other" } }), "lock.hof")).toBe(false);
+    expect(
+      startsContinuous(
+        perform("nuki.set_continuous_mode", { data: { enable: false } }),
+        "lock.hof",
+      ),
+    ).toBe(false);
+    expect(startsContinuous(perform("nuki.set_continuous_mode"), "lock.hof")).toBe(false);
+    expect(startsContinuous(perform("lock.unlock"), "lock.hof")).toBe(false);
+    expect(startsContinuous({ action: "navigate", navigation_path: "/x" }, "lock.hof")).toBe(false);
   });
 });
 
