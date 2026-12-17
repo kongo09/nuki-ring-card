@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A problem with the lock itself or its integration
+    url: https://www.home-assistant.io/integrations/nuki/
+    about: If the lock is wrong in Home Assistant everywhere, not only on this card, the integration is the place to look.

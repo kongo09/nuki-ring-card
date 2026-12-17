@@ -47,7 +47,7 @@ details of the lock. See [Interactions](#interactions).
 
 ## What you need
 
-- Home Assistant. The card is developed and tested on version 2026.12.
+- Home Assistant 2024.11 or later. The card is developed on version 2026.12.
 - A Nuki Smart Lock or Nuki Opener that is set up in Home Assistant with one of these
   integrations:
 

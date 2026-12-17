@@ -1,0 +1,59 @@
+name: Something does not work
+description: The card shows the wrong thing, does nothing, or shows an error.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time. The diagnostics text below answers most questions
+        at once, so please include it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: The card shows "Unlocked" although the door is locked.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >
+        Edit the card, switch on "Show diagnostics on the card", save, select "Copy" on the
+        card and paste the text here. It contains your entity names, but no passwords or
+        tokens.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: integration
+    attributes:
+      label: Which integration does the lock come from?
+      options:
+        - Nuki (built into Home Assistant)
+        - nuki_ng (custom integration)
+        - Another one
+        - I do not know
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Which device?
+      options:
+        - Smart Lock
+        - Opener
+        - Another lock
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: The card's configuration
+      description: Edit the card, select "Show code editor" and copy the text. Only needed if you changed options.
+      render: yaml
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, or what you already tried.

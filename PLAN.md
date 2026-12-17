@@ -502,6 +502,27 @@ answer. The README's link to the latest release leads nowhere until phase 9.
 Done when: acceptance criterion 7 passes and the card installs from a link on a clean Home
 Assistant.
 
+**Prepared on 2026-12-18; the release itself is the owner's step.**
+
+- **Files:** `hacs.json`, `.github/workflows/validate.yml` (HACS action, category
+  `plugin`, on push, pull request and nightly, no check ignored),
+  `.github/workflows/release.yml`, `CODEOWNERS`, two issue forms, `SECURITY.md`,
+  `CHANGELOG.md`, `LICENSE` (MIT).
+- **Release flow.** Set `version` in `package.json`, add the notes to `CHANGELOG.md`,
+  push, publish a GitHub release tagged `v` + version with the notes as its text. The
+  release workflow refuses a tag that does not match `package.json`, runs the same check
+  as CI and attaches `nuki-ring-card.js`. The card shows that version in the console and
+  in its diagnostics.
+- **Minimum Home Assistant version: 2024.11.0,** set in `hacs.json` and stated in the
+  README. Tested, not assumed: a temporary Home Assistant 2024.11.3 next to the test setup,
+  with nuki_ng 0.5.5 and the built-in integration on the simulated Bridges. The eleven
+  nuki_ng scenarios and the ten built-in scenarios passed with real mouse input, and the
+  editor form showed every section. Versions before 2024.11 were not tried; 2024.11 is
+  where the sections view and its grid sizing, which the card supports, became the
+  default. The entity suggestion needs 2026.6 and is simply absent before.
+- **Security policy** points to GitHub's private vulnerability reporting, which the owner
+  has to switch on under Settings > Security.
+
 Catalog submission, after the first release:
 
 1. Fork `hacs/default`, branch from `master`.
@@ -529,5 +550,5 @@ None block the start. To settle during the work:
 
 | Point | Decide by |
 |---|---|
-| Minimum Home Assistant version for `hacs.json`: depends on which APIs we end up using (`states` context, `getConfigForm` selectors, `getEntitySuggestion`) | Phase 9 |
+| ~~Minimum Home Assistant version for `hacs.json`~~ Settled in phase 9: 2024.11.0, tested | Done |
 | ~~Whether every option fits the form schema~~ Settled in phase 5: every option is in the form | Done |

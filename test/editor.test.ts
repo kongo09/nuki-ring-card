@@ -10,7 +10,7 @@ import {
   stubConfig,
   type FormSchema,
 } from "../src/editor";
-import { CARD_TAG, NukiRingCard } from "../src/nuki-ring-card";
+import { CARD_TAG, CARD_VERSION, NukiRingCard } from "../src/nuki-ring-card";
 import type { HomeAssistant, NukiRingCardConfig } from "../src/types";
 import { builtinHass, merge, openerHass, setStates, smartLockHass } from "./fixtures";
 
@@ -279,7 +279,7 @@ describe("debug option", () => {
     const card = await mount(hass, { debug: true, door_entity: "sensor.nuki_wohnung_door_state" });
     expect(block(card)).toBe(
       [
-        "nuki-ring-card 0.0.0",
+        `nuki-ring-card ${CARD_VERSION}`,
         "Home Assistant 2026.12.1, language en",
         "entity: lock.wohnung = locked",
         "integration: nuki_ng, model: Nuki Smart Lock",

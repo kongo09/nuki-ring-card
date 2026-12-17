@@ -1,0 +1,17 @@
+name: An idea or a wish
+description: Something the card should show or do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: wish
+    attributes:
+      label: What should the card do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What do you want to achieve with it?
+      description: The situation at your door helps more than the technical solution.
+    validations:
+      required: true
