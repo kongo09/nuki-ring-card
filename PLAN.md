@@ -502,7 +502,16 @@ answer. The README's link to the latest release leads nowhere until phase 9.
 Done when: acceptance criterion 7 passes and the card installs from a link on a clean Home
 Assistant.
 
-**Prepared on 2026-12-18; the release itself is the owner's step.**
+**Released on 2026-12-18 as v0.1.0; the install test and the catalog are still open.**
+
+- **Result.** Release v0.1.0 is published with `nuki-ring-card.js` attached by the
+  release workflow. The HACS action passes all 8 checks without `ignore` (topics, licence,
+  information, issues, archived, description, images, hacsjson). It failed once before the
+  release with "Repository structure is not compliant": without a release it finds no card
+  file, because `dist` is not in the repository. Topics are set on GitHub.
+- **Open.** The test install through "Add from link" in the Marketplace on a real Home
+  Assistant (acceptance criterion 7) and the catalog submission. Private vulnerability
+  reporting, which `SECURITY.md` points to, was switched on by the owner on 2026-12-18. Version 1.0.0 is planned after phase 10.
 
 - **Files:** `hacs.json`, `.github/workflows/validate.yml` (HACS action, category
   `plugin`, on push, pull request and nightly, no check ignored),

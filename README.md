@@ -325,6 +325,10 @@ Translations live in `src/translations`. To add a language, copy `en.json` to a 
 after the language code and translate the texts; `npm run lint` checks that nothing is
 missing.
 
+If you work on a change with an AI coding agent, [AGENTS.md](AGENTS.md) tells it how the
+project is set up and which rules a change has to follow. It is a useful summary for
+people, too.
+
 ## Licence
 
 [MIT](LICENSE). Nuki is a trademark of Nuki Home Solutions GmbH; this project only uses the
