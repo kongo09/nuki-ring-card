@@ -1,8 +1,10 @@
-"""Stand-in for the nuki_ng custom integration.
+"""Stand-in for the nuki_ng custom integration. Not a copy of it.
 
-Dev fixture only: it talks to no hardware. It creates one Smart Lock and one
-Opener with the entities the card reads, under the real integration's domain,
-so the card's discovery sees the platform "nuki_ng".
+Dev fixture only, written for this repository: it talks to no hardware and
+holds none of nuki_ng's code. It creates one Smart Lock and one Opener with
+only the entities the card reads (lock, state sensor, door sensor, continuous
+mode switch). It carries the real integration's domain because the card's
+discovery looks for the platform "nuki_ng".
 """
 
 from __future__ import annotations
@@ -17,12 +19,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .device import DOMAIN, build_devices
 
-PLATFORMS = [
-    Platform.BINARY_SENSOR,
-    Platform.LOCK,
-    Platform.SENSOR,
-    Platform.SWITCH,
-]
+PLATFORMS = [Platform.LOCK, Platform.SENSOR, Platform.SWITCH]
 
 CONFIG_SCHEMA = vol.Schema({DOMAIN: vol.Any(None, dict)}, extra=vol.ALLOW_EXTRA)
 
@@ -31,7 +28,6 @@ SIMULATE_SCHEMA = vol.Schema(
         vol.Required("device"): cv.string,
         vol.Optional("nuki_state"): cv.string,
         vol.Optional("door_state"): cv.string,
-        vol.Optional("ring_action"): cv.boolean,
     }
 )
 
@@ -67,7 +63,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Haustür", renamed by the user to "Wohnung" and "Haustür".
     registry = dr.async_get(hass)
     for device in devices.values():
-        entry_ = registry.async_get_device(identifiers={(DOMAIN, device.nuki_id)})
+        entry_ = registry.async_get_device_by_identifier(
+            (DOMAIN, str(device.nuki_id)), entry.entry_id
+        )
         if entry_ and entry_.name_by_user is None:
             registry.async_update_device(entry_.id, name_by_user=device.name)
     return True

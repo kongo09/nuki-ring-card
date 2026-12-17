@@ -14,8 +14,6 @@ views:
               - lock.wohnung
               - sensor.nuki_wohnung_state
               - sensor.nuki_wohnung_door_state
-              - binary_sensor.nuki_wohnung_door_open
-              - sensor.nuki_wohnung_door_security_state
       - type: grid
         cards:
           - type: heading
@@ -27,7 +25,6 @@ views:
               - lock.haustur
               - sensor.nuki_haustur_state
               - switch.nuki_haustur_continuous_mode
-              - binary_sensor.nuki_haustur_ring_action
       - type: grid
         cards:
           - type: heading

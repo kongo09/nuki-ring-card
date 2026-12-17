@@ -90,9 +90,14 @@ Done when: an empty card builds and loads in the container's Home Assistant.
 - Fixtures: `lock.wohnung` (Smart Lock) and `lock.haustur` (Opener) from the stand-in
   `nuki_ng` integration in `dev/ha/custom_components`, and `lock.keller` (lock entity only).
   The `nuki_ng.simulate` action puts a device into any Nuki or door state.
-- The stand-in matches the reference install (registry export of 2026-12-17): same entity IDs,
-  friendly names, device names, model strings and feature flags, including the entities the
-  card does not read (battery, RSSI, firmware, `..._locked`). Only the Nuki IDs are invented.
+- The stand-in is written for this repository and holds none of nuki_ng's code. It bears that
+  name because the card's discovery looks for the platform `nuki_ng`. Trimmed on 2026-12-17
+  at the owner's request to what the card reads: per device the lock and the state sensor,
+  plus the door sensor (Smart Lock) and the continuous mode switch (Opener). Entity IDs,
+  friendly names, device names and model strings match the reference install (registry
+  export of 2026-12-17); the Nuki IDs are invented. That discovery ignores the other entities
+  of a real device (battery, RSSI, `..._door_security_state`, `..._door_open`) is covered by
+  the unit tests, no longer by the test instance.
 
 Findings from the reference install that phase 2 builds on:
 

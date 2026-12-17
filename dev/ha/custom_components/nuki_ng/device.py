@@ -37,19 +37,16 @@ class FakeNukiDevice:
         self.nuki_state = "online" if opener else "locked"
         self.door_state: str | None = None if opener else "door closed"
         self.continuous = False
-        self.ring_action = False
-        self.firmware = "1.12.4" if opener else "2.15.3"
         self._listeners: list[Callable[[], None]] = []
         self._task: asyncio.Task[None] | None = None
 
     @property
     def device_info(self) -> DeviceInfo:
         return DeviceInfo(
-            identifiers={(DOMAIN, self.nuki_id)},
+            identifiers={(DOMAIN, str(self.nuki_id))},
             name=f"Nuki {self.name}",
             manufacturer="Nuki",
             model="Nuki Opener" if self.opener else "Nuki Smart Lock",
-            sw_version=self.firmware,
         )
 
     @callback

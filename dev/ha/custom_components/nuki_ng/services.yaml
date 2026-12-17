@@ -1,0 +1,21 @@
+# The fixture's one action: put a device into any state.
+simulate:
+  name: Simulate
+  description: Put a fixture device into a state, e.g. motor blocked or door opened.
+  fields:
+    device:
+      name: Device
+      description: wohnung or haustur.
+      required: true
+      selector:
+        text:
+    nuki_state:
+      name: Nuki state
+      description: The state name as the Bridge reports it, e.g. "motor blocked".
+      selector:
+        text:
+    door_state:
+      name: Door state
+      description: The door sensor state, e.g. "door opened".
+      selector:
+        text:
