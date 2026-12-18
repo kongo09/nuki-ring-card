@@ -13,7 +13,7 @@ import {
 } from "./actions";
 import { debugText } from "./debug";
 import { nextHint, startHint, type ContinuousHint } from "./continuous";
-import { NUKI_CORE, resolveEntities, type CardEntities } from "./discovery";
+import { NUKI_CORE, NUKI_NG, resolveEntities, type CardEntities } from "./discovery";
 import { configForm, entitySuggestion, stubConfig, type ConfigForm } from "./editor";
 import { Gestures } from "./gestures";
 import { localize, pageLanguage } from "./localize";
@@ -253,14 +253,35 @@ export class NukiRingCard extends LitElement {
     const lockState = hass.states[entities.lock]?.state;
     const nukiState = entities.state ? hass.states[entities.state]?.state : undefined;
     const flash = config.flash_on_action ?? entities.deviceType === "smartlock";
+    // nuki_ng's continuous mode switch is on: "lock" means ending that mode.
+    // Only for that integration and a real switch: a continuous mode entity
+    // from the config can be anything, a helper for instance.
+    const switchOff =
+      service === "lock" &&
+      entities.deviceType === "opener" &&
+      entities.integration === NUKI_NG &&
+      entities.continuous?.startsWith("switch.") &&
+      hass.states[entities.continuous]?.state === "on"
+        ? entities.continuous
+        : undefined;
     if (flash && lockState !== undefined && willChange(service, lockState)) {
       const blind = service === "open" && entities.state === undefined && lockState === "unlocked";
       const timeoutS = config.pending_timeout ?? DEFAULT_PENDING_TIMEOUT_S;
       this._pendingTimeoutS = blind ? Math.min(timeoutS, BLIND_OPEN_TIMEOUT_S) : timeoutS;
-      this._startPending(startPending(lockState, nukiState, Date.now(), service));
+      // Should Ring to Open stay on, the switch alone tells that the mode ended.
+      const continuousState = switchOff === undefined ? undefined : "on";
+      this._startPending(startPending(lockState, nukiState, Date.now(), service, continuousState));
     }
 
     try {
+      if (switchOff !== undefined) {
+        // nuki_ng's own "lock" sends two commands to the Bridge here, one to
+        // end continuous mode and one to end Ring to Open, without a pause.
+        // The Bridge takes one at a time, and the second runs into a timeout.
+        // Switching the mode off is the one command that is needed.
+        await hass.callService("switch", "turn_off", {}, { entity_id: switchOff });
+        return;
+      }
       // With the built-in integration, "lock" ends Ring to Open but not
       // continuous mode. When the card knows or suspects continuous mode, it
       // ends that instead; the two never go out together, as the Bridge takes

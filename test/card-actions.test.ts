@@ -408,8 +408,38 @@ describe("Opener (criterion 4)", () => {
     await update({ [OL]: "unlocked", [C]: "on" });
     expect(label(card)).toBe("Continuous mode");
     await tap(card);
-    // nuki_ng ends continuous mode when the Opener is locked.
-    expect(call).toHaveBeenCalledExactlyOnceWith("lock", "lock", {}, { entity_id: OL });
+    // Not "lock": nuki_ng would send the Bridge two commands at once.
+    expect(call).toHaveBeenCalledExactlyOnceWith("switch", "turn_off", {}, { entity_id: C });
+    expect(flashing(card)).toBe(false);
+
+    await update({ [OL]: "locked", [C]: "off" });
+    expect(label(card)).toBe("Online");
+    await tap(card);
+    expect(call).toHaveBeenLastCalledWith("lock", "unlock", {}, { entity_id: OL });
+  });
+
+  it("ending continuous mode flashes until the switch is off, even if Ring to Open stays", async () => {
+    const C = "switch.nuki_haustur_continuous_mode";
+    const start = { [OL]: "unlocked", [C]: "on" };
+    const { card, call, update } = await mount(OL, openerHass(), { flash_on_action: true }, start);
+    await tap(card);
+    expect(call).toHaveBeenCalledExactlyOnceWith("switch", "turn_off", {}, { entity_id: C });
+    expect(flashing(card)).toBe(true);
+
+    await update({ [C]: "off" });
+    expect(flashing(card)).toBe(false);
+    expect(label(card)).toBe("Ring to Open");
+    await tap(card);
+    expect(call).toHaveBeenLastCalledWith("lock", "lock", {}, { entity_id: OL });
+  });
+
+  it("a failed switch-off stops the flash", async () => {
+    const C = "switch.nuki_haustur_continuous_mode";
+    const start = { [OL]: "unlocked", [C]: "on" };
+    const { card, call } = await mount(OL, openerHass(), { flash_on_action: true }, start);
+    call.mockRejectedValueOnce(new Error("timeout"));
+    await tap(card);
+    expect(flashing(card)).toBe(false);
   });
 
   it("asks about the door opener, not the latch, when the config wants a question", async () => {

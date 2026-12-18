@@ -4,6 +4,12 @@ What changed in each release, newest first. The same text is on the
 [releases page](https://github.com/kongo09/nuki-ring-card/releases), where Home Assistant
 shows it when it offers an update.
 
+## 0.1.2
+
+- Fixed: ending the Opener's continuous mode with nuki_ng ended in a Bridge timeout error.
+  The card now switches the mode off with one command instead of asking the integration
+  to lock, which sent the Bridge two commands at once.
+
 ## 0.1.1
 
 - Fixed: with "Flash while the lock is moving" switched on, the Opener's ring now also
