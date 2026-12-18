@@ -98,7 +98,7 @@ custom repository of the type "Dashboard", and install it from there.
    entities of the lock by itself.
 4. Save.
 
-![The card's settings in Home Assistant, with a preview](https://raw.githubusercontent.com/kongo09/nuki-ring-card/main/docs/images/editor.png)
+![The card's settings in Home Assistant with the Interactions section open, and a preview of the card](https://raw.githubusercontent.com/kongo09/nuki-ring-card/main/docs/images/editor.png)
 
 Every option below can be set in this form. You never have to write YAML, but you can: the
 names in the tables are the YAML names.
