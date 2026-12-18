@@ -3,7 +3,14 @@
 name: Validate
 
 on:
+  # Branches only. A tag is pushed when a release is created, before the
+  # release workflow has attached the card; the validation then finds a
+  # release without its file and fails. It runs after that workflow instead.
   push:
+    branches: ["**"]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   pull_request:
   schedule:
     - cron: "0 0 * * *"
