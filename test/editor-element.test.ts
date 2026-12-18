@@ -141,6 +141,31 @@ describe("editor element", () => {
     expect(formOf(editor).schema).not.toBe(before);
   });
 
+  it("shows an action picker only while its list says custom", async () => {
+    const top = (editor: NukiRingCardEditor) =>
+      flat(formOf(editor).schema).map((item) => item.name);
+    const editor = await mount(both());
+    expect(top(editor).filter((name) => name.endsWith("_action"))).toEqual(["flash_on_action"]);
+
+    editor.setConfig({ type: TYPE, entity: "lock.wohnung", hold: "custom" });
+    await editor.updateComplete;
+    expect(top(editor)).toContain("hold_action");
+    expect(top(editor)).not.toContain("tap_action");
+
+    editor.setConfig({ type: TYPE, entity: "lock.wohnung", hold: "none", name_tap: "custom" });
+    await editor.updateComplete;
+    expect(top(editor)).not.toContain("hold_action");
+    expect(top(editor)).toContain("name_tap_action");
+  });
+
+  it("shows a card from before the lists with its action, as custom", async () => {
+    const tap_action = { action: "more-info" };
+    const editor = await mount(both(), { tap_action });
+    const form = formOf(editor);
+    expect(form.data).toEqual({ type: TYPE, entity: "lock.wohnung", tap_action, tap: "custom" });
+    expect(flat(form.schema).map((item) => item.name)).toContain("tap_action");
+  });
+
   it("passes a change on as the new config", async () => {
     const editor = await mount(both());
     const changes: unknown[] = [];

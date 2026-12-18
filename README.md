@@ -146,7 +146,7 @@ integration that cannot be unlatched is not offered that either.
 | `open` | Unlatch | Trigger the door opener |
 | `continuous` | Not offered. In YAML it does nothing. | Continuous mode on |
 | `none` | Nothing: the gesture is switched off. | Nothing |
-| `custom` | Custom action: the action under **Custom actions**. | Custom action |
+| `custom` | Custom action: an action of your choice, see [below](#custom-actions). | Custom action |
 
 The name and the door state under the ring have a list of their own:
 
@@ -159,7 +159,7 @@ The name and the door state under the ring have a list of their own:
 | `more-info` | Show details | Opens the details of the lock. |
 | `ring` | Same as the ring | The name belongs to the ring: tap, double tap and hold act as on the ring. This is how the card worked up to version 0.2.1. |
 | `none` | Nothing | The name is plain text. |
-| `custom` | Custom action | The action under **Custom actions**. |
+| `custom` | Custom action | An action of your choice, see [below](#custom-actions). |
 
 This unlocks with a double tap and asks before the latch is pulled:
 
@@ -172,9 +172,11 @@ hold_confirmation: true
 
 #### Custom actions
 
-For anything that is not on the list, choose "Custom action" and set the action under
-**Custom actions**. These fields work like the same options of Home Assistant's own cards:
-you can perform any action, open the details or go to another view.
+For anything that is not on the list, choose "Custom action". A second field then appears
+right below the list, where you set the action. It works like the same option of Home
+Assistant's own cards: you can perform any action, open the details or go to another view.
+Choose something else from the list and the field disappears again; the action you had set
+is kept in case you come back to it.
 
 | Option | In the form | What it does |
 |---|---|---|
@@ -183,9 +185,10 @@ you can perform any action, open the details or go to another view.
 | `hold_action` | Hold behavior | The action for a press and hold. |
 | `name_tap_action` | Tap on the name | The action for a tap on the name or the door state. |
 
-A custom action is used when the list for its gesture says "Custom action" or is empty. Any
-other choice from the list comes first. A card that was set up before the lists existed
-keeps working as it did, except that a tap on the name now opens the details.
+In YAML, a custom action is used when the list for its gesture says `custom` or is not
+set. Any other choice from the list comes first. A card that was set up before the lists
+existed keeps working as it did, except that a tap on the name now opens the details; the
+form shows such a card's actions as "Custom action".
 
 In YAML, a custom action can carry its own `confirmation`, with a text of your choice or
 with users who are not asked. That one then counts, and "Ask first" is ignored for it:

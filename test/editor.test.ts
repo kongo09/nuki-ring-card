@@ -6,6 +6,7 @@ import {
   assertConfig,
   configForm,
   entitySuggestion,
+  formData,
   formDevice,
   gestureChoices,
   pageLanguage,
@@ -50,7 +51,10 @@ afterEach(() => {
 
 describe("form", () => {
   const form = configForm("en");
-  const all = fields(form.schema);
+  // Every list on "custom": the form with all its fields.
+  const ALL_CUSTOM = { tap: "custom", double_tap: "custom", hold: "custom", name_tap: "custom" };
+  const full = configForm("en", undefined, ALL_CUSTOM);
+  const all = fields(full.schema);
 
   it("has a field for every option of the config", () => {
     // Typed against the config, so a new option without a field fails here.
@@ -133,23 +137,49 @@ describe("form", () => {
     expect(form.computeLabel({ name: "name_tap" })).toBe("On tap on the name");
     expect(form.computeLabel({ name: "name_tap_action" })).toBe("Tap on the name");
     expect(form.computeHelper({ name: "name_tap" })).toContain("Default: show details.");
-    expect(form.computeHelper({ name: "name_tap_action" })).toContain("Custom action");
   });
 
-  it("keeps Home Assistant's action picker for all of them, as the custom way", () => {
-    const custom = interactions?.schema?.[4];
-    expect(custom).toMatchObject({
-      type: "expandable",
-      title: "Custom actions",
-      // Flattened: the actions stay top-level options of the card.
-      flatten: true,
-    });
-    expect(custom?.schema).toEqual([
-      { name: "tap_action", selector: { ui_action: {} } },
-      { name: "double_tap_action", selector: { ui_action: {} } },
-      { name: "hold_action", selector: { ui_action: {} } },
-      { name: "name_tap_action", selector: { ui_action: {} } },
+  const names = (of: ReturnType<typeof configForm>) =>
+    of.schema
+      .find((item) => item.name === "interactions")
+      ?.schema?.map((item) => item.name || item.schema?.[0]?.name);
+
+  it("shows no action picker while no list says custom", () => {
+    expect(names(form)).toEqual(["tap", "double_tap", "hold", "name_tap"]);
+    const other = configForm("en", undefined, { tap: "unlock", hold: "none", name_tap: "ring" });
+    expect(names(other)).toEqual(["tap", "double_tap", "hold", "name_tap"]);
+  });
+
+  it("shows Home Assistant's action picker right below a list that says custom", () => {
+    const one = configForm("en", undefined, { double_tap: "custom" });
+    expect(names(one)).toEqual(["tap", "double_tap", "double_tap_action", "hold", "name_tap"]);
+    const name = configForm("en", undefined, { name_tap: "custom" });
+    expect(names(name)).toEqual(["tap", "double_tap", "hold", "name_tap", "name_tap_action"]);
+
+    expect(names(full)).toEqual([
+      "tap",
+      "tap_action",
+      "double_tap",
+      "double_tap_action",
+      "hold",
+      "hold_action",
+      "name_tap",
+      "name_tap_action",
     ]);
+    const picker = full.schema.find((item) => item.name === "interactions")?.schema?.[1];
+    // A top-level option of the card, with Home Assistant's own picker.
+    expect(picker).toEqual({ name: "tap_action", selector: { ui_action: {} } });
+  });
+
+  it("reads an action without a choice as custom, as the card does", () => {
+    const old = { type: TYPE, entity: "lock.a", hold_action: { action: "none" } };
+    expect(formData(old)).toEqual({ ...old, hold: "custom" });
+    const name = { type: TYPE, entity: "lock.a", name_tap_action: { action: "none" } };
+    expect(formData(name)).toEqual({ ...name, name_tap: "custom" });
+    // The list decides; and nothing is added without an action.
+    const chosen = { type: TYPE, entity: "lock.a", tap: "lock", tap_action: { action: "none" } };
+    expect(formData(chosen)).toEqual(chosen);
+    expect(formData({ type: TYPE, entity: "lock.a" })).toEqual({ type: TYPE, entity: "lock.a" });
   });
 
   it("writes the ring texts under labels, one field per word", () => {
@@ -181,9 +211,7 @@ describe("form", () => {
       "If never set: on for a Smart Lock, off for an Opener.",
     );
     expect(form.computeHelper({ name: "double_tap" })).toBe("Default: nothing.");
-    expect(form.computeHelper({ name: "double_tap_action" })).toBe(
-      'Used when "On double tap" is "Custom action" or empty.',
-    );
+    expect(form.computeHelper({ name: "double_tap_action" })).toBeUndefined();
     expect(form.computeHelper({ name: "tap_confirmation" })).toBeUndefined();
     expect(form.computeHelper({ name: "entity" })).toBeUndefined();
     expect(form.computeHelper({ name: "locked" })).toBeUndefined();
@@ -193,8 +221,7 @@ describe("form", () => {
     const german = configForm("de");
     expect(german.computeLabel({ name: "door_entity" })).toBe("Türsensor");
     expect(german.schema.find((item) => item.name === "labels")?.title).toBe("Text im Ring");
-    const select = fields(german.schema).length;
-    expect(select).toBe(all.length);
+    expect(fields(german.schema)).toHaveLength(fields(form.schema).length);
   });
 });
 
@@ -280,7 +307,6 @@ describe("form for the chosen device", () => {
     expect(form.computeHelper({ name: "tap" })).toBe("Default: Ring to Open on or off.");
     expect(form.computeHelper({ name: "double_tap" })).toBe("Default: continuous mode on.");
     expect(form.computeHelper({ name: "hold" })).toBe("Default: trigger the door opener.");
-    expect(form.computeHelper({ name: "hold_action" })).toContain("Custom action");
 
     const german = configForm("de", { deviceType: "opener", open: true, continuous: true });
     expect(options(german, "hold")[4]?.label).toBe("Türöffner betätigen");

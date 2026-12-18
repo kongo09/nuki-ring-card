@@ -88,11 +88,7 @@ const HELPERS = new Set([
   "tap",
   "double_tap",
   "hold",
-  "tap_action",
-  "double_tap_action",
-  "hold_action",
   "name_tap",
-  "name_tap_action",
 ]);
 
 export { pageLanguage };
@@ -125,7 +121,23 @@ export function formDevice(hass: HomeAssistant, config: NukiRingCardConfig): For
   };
 }
 
-type Chosen = Partial<Record<Gesture, unknown>>;
+/** The fields with a list: the three gestures, and the tap on the name. */
+export const LISTS = [...GESTURES, "name_tap"] as const;
+
+type Chosen = Partial<Record<(typeof LISTS)[number], unknown>>;
+
+/**
+ * The config as the form shows it. A card from before the lists, or one
+ * written by hand, can have an action without a choice: that action counts,
+ * so its list says "custom" and the action is there to see.
+ */
+export function formData<T extends object>(config: T): T {
+  const data = { ...config } as Record<string, unknown>;
+  for (const list of LISTS) {
+    if (data[list] === undefined && data[`${list}_action`] !== undefined) data[list] = "custom";
+  }
+  return data as T;
+}
 
 /**
  * The choices for a gesture on this device. A choice the config has already
@@ -165,6 +177,11 @@ export function configForm(
   const opener = device.deviceType === "opener";
   const word = (choice: GestureChoice) =>
     t((opener ? OPENER_WORDS[choice] : undefined) ?? `editor.gesture.${choice}`);
+  // Home Assistant's own picker, for everything a list does not have. Only
+  // there while its list says "custom". No entity context: it would hide
+  // "toggle" for a lock.
+  const customAction = (list: (typeof LISTS)[number]): FormSchema[] =>
+    chosen[list] === "custom" ? [{ name: `${list}_action`, selector: { ui_action: {} } }] : [];
 
   return {
     schema: [
@@ -196,25 +213,28 @@ export function configForm(
         flatten: true,
         schema: [
           // Per gesture: what it does, from a list, and whether to ask first.
-          ...GESTURES.map((gesture): FormSchema => ({
-            type: "grid",
-            name: "",
-            schema: [
-              {
-                name: gesture,
-                selector: {
-                  select: {
-                    mode: "dropdown",
-                    options: gestureChoices(device, chosen[gesture]).map((value) => ({
-                      value,
-                      label: word(value),
-                    })),
+          ...GESTURES.flatMap((gesture): FormSchema[] => [
+            {
+              type: "grid",
+              name: "",
+              schema: [
+                {
+                  name: gesture,
+                  selector: {
+                    select: {
+                      mode: "dropdown",
+                      options: gestureChoices(device, chosen[gesture]).map((value) => ({
+                        value,
+                        label: word(value),
+                      })),
+                    },
                   },
                 },
-              },
-              { name: `${gesture}_confirmation`, selector: { boolean: {} } },
-            ],
-          })),
+                { name: `${gesture}_confirmation`, selector: { boolean: {} } },
+              ],
+            },
+            ...customAction(gesture),
+          ]),
           // The name and the door line under the ring.
           {
             name: "name_tap",
@@ -228,18 +248,7 @@ export function configForm(
               },
             },
           },
-          {
-            type: "expandable",
-            name: "custom_actions",
-            title: t("editor.section.custom_actions"),
-            flatten: true,
-            // Home Assistant's own picker, for everything the list does not
-            // have. No entity context: it would hide "toggle" for a lock.
-            schema: [...GESTURES, "name_tap" as const].map((gesture) => ({
-              name: `${gesture}_action`,
-              selector: { ui_action: {} },
-            })),
-          },
+          ...customAction("name_tap"),
         ],
       },
       {

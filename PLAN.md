@@ -363,6 +363,18 @@ Decisions taken while building:
   devices: a click on the name opens the details and leaves the lock alone, a tap on the
   ring still locks and unlocks (`lock.wohnung`, `lock.garten`), Tab goes from the ring to
   the name and Enter opens the details.
+- **The action picker under its list, 2026-12-18.** The owner found that an action could
+  be set in the panel "Custom actions" while the list above still said "Default", so that
+  the action did nothing. The panel is gone: a list that says "custom" gets its
+  `<name>_action` field right below it, and no other list has one (`customAction` in
+  `src/editor.ts`; the editor element builds the form anew when a list changes to or from
+  "custom"). An action without a choice counts in the card, so the form reads it as
+  "custom" (`formData`); the next change in the form then writes that choice into the
+  config, which changes nothing in what the card does. Choosing something else hides the
+  field and keeps the action in the config. The helper texts of the action fields went
+  with the panel. Tried in the edit dialog of the test Home Assistant: the field came and
+  went for "On hold" and "On tap on the name". Released with the name tap as v0.3.0 the
+  same day.
 - **Toggles and defaults.** The form shows an option that was never set as "off", and a
   card cannot change that with `getConfigForm`. So a card created in the UI gets
   `show_door_line` and `flash_on_action` written out (flash: on for a Smart Lock, off for

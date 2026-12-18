@@ -4,12 +4,15 @@ What changed in each release, newest first. The same text is on the
 [releases page](https://github.com/kongo09/nuki-ring-card/releases), where Home Assistant
 shows it when it offers an update.
 
-## Unreleased
+## 0.3.0
 
 - New: a tap on the name or the door state under the ring opens the details of the lock.
   You can change that in the card's settings under Interactions, or in YAML with
   `name_tap`: show details, the same as the ring, nothing, or a custom action
   (`name_tap_action`).
+- Changed: in the card's settings, the field for a custom action now appears right below
+  its list, and only while that list says "Custom action". The section "Custom actions" is
+  gone. A card with an action but no choice from the list shows as "Custom action".
 - Changed: a tap on the name no longer locks or unlocks. Until now the name was part of the
   ring. To get that back, set "On tap on the name" to "Same as the ring" (`name_tap: ring`).
 

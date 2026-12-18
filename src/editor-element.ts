@@ -9,10 +9,12 @@ import { GESTURES } from "./actions";
 import {
   assertConfig,
   configForm,
+  formData,
   formDevice,
   gestureChoices,
   type ConfigForm,
   type FormSchema,
+  LISTS,
 } from "./editor";
 import { styleWithin } from "./form-style";
 import type { HomeAssistant, NukiRingCardConfig } from "./types";
@@ -77,10 +79,12 @@ export class NukiRingCardEditor extends LitElement {
   /** The form for this lock; the same object until something it shows changes. */
   private _formFor(hass: HomeAssistant, config: NukiRingCardConfig): ConfigForm {
     const device = formDevice(hass, config);
-    const chosen = Object.fromEntries(GESTURES.map((gesture) => [gesture, config[gesture]]));
-    // A pick from the list leaves the lists as they are.
+    const chosen = Object.fromEntries(LISTS.map((list) => [list, config[list]]));
+    // A pick from the list leaves the lists as they are, unless it is the
+    // custom action: its picker comes and goes with that choice.
     const lists = GESTURES.map((gesture) => gestureChoices(device, config[gesture]));
-    const key = JSON.stringify([hass.language, device, lists]);
+    const custom = LISTS.map((list) => config[list] === "custom");
+    const key = JSON.stringify([hass.language, device, lists, custom]);
     if (this._form?.key !== key) {
       this._form = { key, form: configForm(hass.language ?? "en", device, chosen) };
     }
@@ -105,11 +109,12 @@ export class NukiRingCardEditor extends LitElement {
 
   protected override render() {
     if (!this.hass || !this._config) return nothing;
-    const form = this._formFor(this.hass, this._config);
+    const data = formData(this._config);
+    const form = this._formFor(this.hass, data);
     return html`
       <ha-form
         .hass=${this.hass}
-        .data=${this._config}
+        .data=${data}
         .schema=${form.schema}
         .computeLabel=${this._label}
         .computeHelper=${form.computeHelper}
