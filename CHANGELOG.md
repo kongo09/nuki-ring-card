@@ -4,6 +4,11 @@ What changed in each release, newest first. The same text is on the
 [releases page](https://github.com/kongo09/nuki-ring-card/releases), where Home Assistant
 shows it when it offers an update.
 
+## 0.2.1
+
+- Fixed: in the card's settings, the "Ask first" switch now sits level with the list next
+  to it. It was a little too high.
+
 ## 0.2.0
 
 - New: for tap, double tap and press-and-hold you now pick what the gesture does from a

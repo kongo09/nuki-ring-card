@@ -336,6 +336,19 @@ Decisions taken while building:
   Not tried: the card's edit dialog itself, because that dashboard is in YAML mode and has
   none, and the loading of `ha-form`, because it was loaded already on that page.
   Released as v0.2.0 on 2026-12-18.
+- **The edit dialog and the "Ask first" switch, 2026-12-18.** The edit dialog itself was
+  tried afterwards, on a storage dashboard created for it and deleted again: the form comes
+  up for `lock.wohnung`, with the preview. The README's editor screenshot is from there.
+  It showed "Ask first" above the middle of its list. Home Assistant 2026.12 gives a switch
+  the height of a list (`min-height: 56px` in `ha-selector-boolean`) but its `ha-switch` is
+  a column, so the switch stays at the top. The fields sit in nested shadow roots that a
+  style of the editor does not reach, and Home Assistant offers no variable for this. So
+  the editor adds `ha-switch{justify-content:center}` to each `ha-selector-boolean` of its
+  own form as it appears (`styleWithin` in `src/form-style.ts`: a `MutationObserver` per
+  shadow root, and `customElements.whenDefined` for fields Home Assistant loads late).
+  This depends on Home Assistant's internals: where they differ, the rule matches nothing
+  and the switch stays where Home Assistant puts it. Remove it once Home Assistant centres
+  the switch itself. Released as v0.2.1 the same day.
 - **Toggles and defaults.** The form shows an option that was never set as "off", and a
   card cannot change that with `getConfigForm`. So a card created in the UI gets
   `show_door_line` and `flash_on_action` written out (flash: on for a Smart Lock, off for
