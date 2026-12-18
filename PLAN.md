@@ -349,6 +349,20 @@ Decisions taken while building:
   This depends on Home Assistant's internals: where they differ, the rule matches nothing
   and the switch stays where Home Assistant puts it. Remove it once Home Assistant centres
   the switch itself. Released as v0.2.1 the same day.
+- **The name as a second place to tap, 2026-12-18.** The owner asked that the name and the
+  door line take an action too, by default "more-info". Until now the whole card was one
+  button. Now the ring area is the button with the three gestures, and the name and the
+  door line together are a second one with a tap only (click, Enter, Space). `name_tap`
+  picks from a list: `more-info`, `ring` (they belong to the ring again, as before), `none`
+  and `custom` with `name_tap_action`; without a choice it is the custom action if there
+  is one, else the details (`nameActionFor` in `src/actions.ts`). The list is the same for
+  every device, and it has no lock actions and no "Ask first": the ring is the place for
+  those, and a custom action can still do both. The action runs through the same code as
+  a gesture's, so a custom action on the lock gets the flash. This changes existing cards:
+  a tap on the name no longer moves the lock. Tried in the test Home Assistant on all four
+  devices: a click on the name opens the details and leaves the lock alone, a tap on the
+  ring still locks and unlocks (`lock.wohnung`, `lock.garten`), Tab goes from the ring to
+  the name and Enter opens the details.
 - **Toggles and defaults.** The form shows an option that was never set as "off", and a
   card cannot change that with `getConfigForm`. So a card created in the UI gets
   `show_door_line` and `flash_on_action` written out (flash: on for a Smart Lock, off for

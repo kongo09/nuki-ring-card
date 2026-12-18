@@ -32,7 +32,6 @@ export const cardStyles = css`
     display: flex;
     flex-direction: column;
   }
-  /* The whole card is one button: tap, double tap, hold, Enter or Space. */
   .container {
     flex: 1 1 auto;
     min-height: 0;
@@ -42,9 +41,6 @@ export const cardStyles = css`
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    border-radius: inherit;
-    cursor: pointer;
-    outline: none;
     user-select: none;
     -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
@@ -52,9 +48,26 @@ export const cardStyles = css`
     touch-action: manipulation;
     -webkit-touch-callout: none;
   }
-  .container:focus-visible {
+  /* The ring is a button: tap, double tap, hold, Enter or Space. The name and
+     the door line are a second one, or belong to the ring. */
+  .target {
+    cursor: pointer;
+    outline: none;
+    border-radius: var(--ha-card-border-radius, 12px);
+  }
+  .target:focus-visible {
     outline: 2px solid var(--primary-color, currentColor);
     outline-offset: -2px;
+  }
+  .text {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 0 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
   }
 
   /* The ring is a square as large as this area allows. Where the view gives

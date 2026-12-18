@@ -74,6 +74,15 @@
   "editor.gesture.opener.open": "Trigger the door opener",
   "editor.gesture.none": "Nothing",
   "editor.gesture.custom": "Custom action",
+  "editor.name_tap": "On tap on the name",
+  "editor.name_tap.helper": "The name and the door state under the ring. Default: show details.",
+  "editor.name_tap.more-info": "Show details",
+  "editor.name_tap.ring": "Same as the ring",
+  "editor.name_tap.none": "Nothing",
+  "editor.name_tap.custom": "Custom action",
+  "editor.name_tap_action": "Tap on the name",
+  "editor.name_tap_action.helper": "Used when \"On tap on the name\" is \"Custom action\" or empty.",
+  "name.details": "Details of {name}",
   "editor.tap_action.helper": "Used when \"On tap\" is \"Custom action\" or empty.",
   "editor.double_tap_action.helper": "Used when \"On double tap\" is \"Custom action\" or empty.",
   "editor.hold_action.helper": "Used when \"On hold\" is \"Custom action\" or empty.",
@@ -89,6 +98,7 @@
   "error.option_number": "{option} must be a number",
   "error.option_action": "{option} must be an action",
   "error.option_gesture": "{option} must be default, toggle, lock, unlock, open, continuous, none or custom",
+  "error.option_name_tap": "{option} must be more-info, ring, none or custom",
   "error.option_labels": "{option} must be a list of texts",
   "error.option_label_unknown": "{option} must be one of the card's labels"
 }

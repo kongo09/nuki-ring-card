@@ -7,7 +7,9 @@ import {
   GESTURES,
   hasAction,
   isGestureChoice,
+  isNameChoice,
   lockActionOf,
+  nameActionFor,
   serviceData,
   startsContinuous,
   switchesContinuous,
@@ -153,6 +155,9 @@ export class NukiRingCard extends LitElement {
         throw new Error(localize("error.option_gesture", pageLanguage(), { option: gesture }));
       }
     }
+    if (config.name_tap !== undefined && !isNameChoice(config.name_tap)) {
+      throw new Error(localize("error.option_name_tap", pageLanguage(), { option: "name_tap" }));
+    }
     this._config = config;
   }
 
@@ -197,10 +202,26 @@ export class NukiRingCard extends LitElement {
   }
 
   private async _handleGesture(gesture: Gesture): Promise<void> {
+    await this._run(this._actionFor(gesture), gesture);
+  }
+
+  /** A tap on the name and the door line, when they have an action of their own. */
+  private readonly _nameTap = (): void => {
+    const action = this._config ? nameActionFor(this._config) : undefined;
+    if (action) void this._run(action, "tap");
+  };
+
+  /** Enter and Space act like a tap. */
+  private readonly _nameKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    if (!event.repeat) this._nameTap();
+  };
+
+  private async _run(action: ActionConfig, gesture: Gesture): Promise<void> {
     const hass = this.hass;
     const config = this._config;
     if (!hass || !config) return;
-    const action = this._actionFor(gesture);
     if (!hasAction(action)) return;
 
     const entities = this._getEntities(hass, config);
@@ -557,23 +578,29 @@ export class NukiRingCard extends LitElement {
         ? localize(`door.${view.door}`, hass.language)
         : undefined;
     const gestures = this._gestures;
+    // The name and the door line: part of the ring, a button of their own, or
+    // plain text.
+    const nameAction = nameActionFor(config);
+    const withRing = nameAction === undefined ? gestures : undefined;
+    const own = nameAction !== undefined && hasAction(nameAction);
+    const details = own && nameAction.action === "more-info" && nameAction.entity === undefined;
 
     return html`
       <ha-card>
-        <div
-          class="container"
-          role="button"
-          tabindex="0"
-          aria-label=${[name, label, doorText].filter(Boolean).join(", ")}
-          @pointerdown=${gestures.pointerDown}
-          @pointermove=${gestures.pointerMove}
-          @pointerup=${gestures.pointerUp}
-          @pointercancel=${gestures.cancel}
-          @pointerleave=${gestures.cancel}
-          @keydown=${gestures.keyDown}
-          @contextmenu=${gestures.contextMenu}
-        >
-          <div class="ring-area">
+        <div class="container">
+          <div
+            class="ring-area target"
+            role="button"
+            tabindex="0"
+            aria-label=${[name, label, doorText].filter(Boolean).join(", ")}
+            @pointerdown=${gestures.pointerDown}
+            @pointermove=${gestures.pointerMove}
+            @pointerup=${gestures.pointerUp}
+            @pointercancel=${gestures.cancel}
+            @pointerleave=${gestures.cancel}
+            @keydown=${gestures.keyDown}
+            @contextmenu=${gestures.contextMenu}
+          >
             <div class="ring-box" data-ring=${view.ring} aria-busy=${view.flash ? "true" : "false"}>
               <svg
                 class="ring ${view.flash ? "flash" : ""}"
@@ -585,8 +612,23 @@ export class NukiRingCard extends LitElement {
               <div class="label">${label}</div>
             </div>
           </div>
-          <div class="name" title=${name}>${name}</div>
-          ${this._secondary(view, lock)}
+          <div
+            class="text ${own || withRing ? "target" : ""}"
+            role=${own ? "button" : nothing}
+            tabindex=${own ? "0" : nothing}
+            aria-label=${details ? localize("name.details", hass.language, { name }) : nothing}
+            @click=${own ? this._nameTap : undefined}
+            @keydown=${own ? this._nameKey : undefined}
+            @pointerdown=${withRing?.pointerDown}
+            @pointermove=${withRing?.pointerMove}
+            @pointerup=${withRing?.pointerUp}
+            @pointercancel=${withRing?.cancel}
+            @pointerleave=${withRing?.cancel}
+            @contextmenu=${withRing?.contextMenu}
+          >
+            <div class="name" title=${name}>${name}</div>
+            ${this._secondary(view, lock)}
+          </div>
         </div>
         ${this._debug(view)}
       </ha-card>

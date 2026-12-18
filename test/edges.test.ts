@@ -106,7 +106,7 @@ describe("debug block during an action", () => {
     document.body.append(card);
     await card.updateComplete;
 
-    const container = card.shadowRoot?.querySelector(".container");
+    const container = card.shadowRoot?.querySelector(".ring-area");
     container?.dispatchEvent(new MouseEvent("pointerdown", { button: 0 }));
     container?.dispatchEvent(new MouseEvent("pointerup"));
     await vi.advanceTimersByTimeAsync(300);

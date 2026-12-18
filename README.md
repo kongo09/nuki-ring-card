@@ -34,16 +34,22 @@ German are included.
 
 ## What you can do on the card
 
+On the ring:
+
 | | Smart Lock | Opener |
 |---|---|---|
 | Tap | Lock or unlock | Ring to Open on or off. Also ends continuous mode. |
 | Double tap | Nothing | Continuous mode on |
 | Press and hold (half a second) | Unlatch (pull the latch) | Trigger the door opener |
 
-The card also works from the keyboard: move to it with Tab and press Enter or Space.
+A tap on the name or the door state under the ring opens the details of the lock, with its
+history and settings. It does not move the lock.
 
-Each of the three can be changed, for example to ask before unlatching or to open the
-details of the lock. See [Interactions](#interactions).
+The card also works from the keyboard: move to the ring or to the name with Tab and press
+Enter or Space.
+
+Each of these can be changed, for example to ask before unlatching. See
+[Interactions](#interactions).
 
 ## What you need
 
@@ -115,8 +121,8 @@ names in the tables are the YAML names.
 
 ### Interactions
 
-For each of the three gestures you pick from a list what it does, and you can switch on
-"Ask first" to be asked before it happens.
+For each of the three gestures on the ring you pick from a list what it does, and you can
+switch on "Ask first" to be asked before it happens.
 
 | Option | In the form | What it does | If you leave it empty |
 |---|---|---|---|
@@ -142,6 +148,19 @@ integration that cannot be unlatched is not offered that either.
 | `none` | Nothing: the gesture is switched off. | Nothing |
 | `custom` | Custom action: the action under **Custom actions**. | Custom action |
 
+The name and the door state under the ring have a list of their own:
+
+| Option | In the form | What it does | If you leave it empty |
+|---|---|---|---|
+| `name_tap` | On tap on the name | What a tap on the name or the door state does. | Show details |
+
+| In YAML | In the form | What it does |
+|---|---|---|
+| `more-info` | Show details | Opens the details of the lock. |
+| `ring` | Same as the ring | The name belongs to the ring: tap, double tap and hold act as on the ring. This is how the card worked up to version 0.2.1. |
+| `none` | Nothing | The name is plain text. |
+| `custom` | Custom action | The action under **Custom actions**. |
+
 This unlocks with a double tap and asks before the latch is pulled:
 
 ```yaml
@@ -162,10 +181,11 @@ you can perform any action, open the details or go to another view.
 | `tap_action` | Tap behavior | The action for a tap. |
 | `double_tap_action` | Double tap behavior | The action for a double tap. |
 | `hold_action` | Hold behavior | The action for a press and hold. |
+| `name_tap_action` | Tap on the name | The action for a tap on the name or the door state. |
 
 A custom action is used when the list for its gesture says "Custom action" or is empty. Any
-other choice from the list comes first. A card that was set up before the list existed
-keeps working as it did.
+other choice from the list comes first. A card that was set up before the lists existed
+keeps working as it did, except that a tap on the name now opens the details.
 
 In YAML, a custom action can carry its own `confirmation`, with a text of your choice or
 with users who are not asked. That one then counts, and "Ask first" is ignored for it:

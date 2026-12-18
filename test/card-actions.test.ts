@@ -56,8 +56,8 @@ async function mount(
 }
 
 const container = (card: NukiRingCard) => {
-  const element = card.shadowRoot?.querySelector<HTMLElement>(".container");
-  if (!element) throw new Error("card has no container");
+  const element = card.shadowRoot?.querySelector<HTMLElement>(".ring-area");
+  if (!element) throw new Error("card has no ring");
   return element;
 };
 const press = (card: NukiRingCard) =>

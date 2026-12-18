@@ -76,6 +76,13 @@ export type DeviceType = "smartlock" | "opener";
 export type GestureChoice =
   "default" | "toggle" | "lock" | "unlock" | "open" | "continuous" | "none" | "custom";
 
+/**
+ * What a tap on the name and the door line does. "ring" makes them part of
+ * the ring, with its three gestures; "custom" is the action in
+ * `name_tap_action`.
+ */
+export type NameChoice = "more-info" | "ring" | "none" | "custom";
+
 export interface NukiRingCardConfig {
   type: string;
   entity: string;
@@ -98,6 +105,10 @@ export interface NukiRingCardConfig {
   tap_action?: ActionConfig;
   double_tap_action?: ActionConfig;
   hold_action?: ActionConfig;
+  /** A tap on the name and the door line. Without it: the lock's details. */
+  name_tap?: NameChoice;
+  /** Used when `name_tap` is "custom", or when there is none. */
+  name_tap_action?: ActionConfig;
   /** Shows a block of text on the card to copy into a bug report. */
   debug?: boolean;
   /** Replaces the word in the ring, per label key (see src/resolve.ts). */

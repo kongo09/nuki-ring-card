@@ -73,6 +73,8 @@ describe("form", () => {
       tap_action: true,
       double_tap_action: true,
       hold_action: true,
+      name_tap: true,
+      name_tap_action: true,
       debug: true,
     };
     const top = all.filter((field) => field.panel === "").map((field) => field.name);
@@ -116,8 +118,26 @@ describe("form", () => {
     }
   });
 
-  it("keeps Home Assistant's action picker for all three, as the custom way", () => {
-    const custom = interactions?.schema?.[3];
+  it("offers a list for a tap on the name, the same for every device", () => {
+    const list = interactions?.schema?.[3];
+    expect(list?.name).toBe("name_tap");
+    const select = list?.selector?.select as { options: { value: string; label: string }[] };
+    expect(select.options).toEqual([
+      { value: "more-info", label: "Show details" },
+      { value: "ring", label: "Same as the ring" },
+      { value: "none", label: "Nothing" },
+      { value: "custom", label: "Custom action" },
+    ]);
+    const opener = configForm("en", { deviceType: "opener", open: true, continuous: true });
+    expect(opener.schema.find((item) => item.name === "interactions")?.schema?.[3]).toEqual(list);
+    expect(form.computeLabel({ name: "name_tap" })).toBe("On tap on the name");
+    expect(form.computeLabel({ name: "name_tap_action" })).toBe("Tap on the name");
+    expect(form.computeHelper({ name: "name_tap" })).toContain("Default: show details.");
+    expect(form.computeHelper({ name: "name_tap_action" })).toContain("Custom action");
+  });
+
+  it("keeps Home Assistant's action picker for all of them, as the custom way", () => {
+    const custom = interactions?.schema?.[4];
     expect(custom).toMatchObject({
       type: "expandable",
       title: "Custom actions",
@@ -128,6 +148,7 @@ describe("form", () => {
       { name: "tap_action", selector: { ui_action: {} } },
       { name: "double_tap_action", selector: { ui_action: {} } },
       { name: "hold_action", selector: { ui_action: {} } },
+      { name: "name_tap_action", selector: { ui_action: {} } },
     ]);
   });
 
@@ -322,6 +343,8 @@ describe("assertConfig", () => {
       tap_action: { action: "more-info" },
       double_tap_action: { action: "none" },
       hold_action: { action: "perform-action", perform_action: "lock.open" },
+      name_tap: "ring",
+      name_tap_action: { action: "navigate", navigation_path: "/doors" },
       labels: { locked: "zu", unlocked: undefined, open: null },
     });
   });
@@ -337,6 +360,8 @@ describe("assertConfig", () => {
     bad({ hold: "unlatch" }, "hold must be default, toggle, lock, unlock, open, continuous, none");
     bad({ tap: { action: "toggle" } }, "tap must be default");
     bad({ hold_confirmation: "yes" }, "hold_confirmation must be true or false");
+    bad({ name_tap: "toggle" }, "name_tap must be more-info, ring, none or custom");
+    bad({ name_tap_action: "more-info" }, "name_tap_action must be an action");
     bad({ labels: "zu" }, "labels must be a list of texts");
     bad({ labels: { door_open: "offen" } }, "labels.door_open must be one of the card's labels");
     bad({ labels: { locked: 1 } }, "labels.locked must be text");

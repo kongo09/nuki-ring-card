@@ -2,7 +2,14 @@
 // suggestion (spec section 5). The form is built for the chosen lock, so that
 // it offers only what that device can do; editor-element.ts shows it.
 
-import { GESTURE_CHOICES, GESTURES, isGestureChoice, type Gesture } from "./actions";
+import {
+  GESTURE_CHOICES,
+  GESTURES,
+  isGestureChoice,
+  isNameChoice,
+  NAME_CHOICES,
+  type Gesture,
+} from "./actions";
 import { NUKI_CORE, NUKI_NG, resolveEntities } from "./discovery";
 import { localize, pageLanguage, type StringKey } from "./localize";
 import type { Label } from "./resolve";
@@ -57,6 +64,8 @@ const OWN_LABELS = new Set([
   "tap_confirmation",
   "double_tap_confirmation",
   "hold_confirmation",
+  "name_tap",
+  "name_tap_action",
   "device_type",
   "state_entity",
   "door_entity",
@@ -82,6 +91,8 @@ const HELPERS = new Set([
   "tap_action",
   "double_tap_action",
   "hold_action",
+  "name_tap",
+  "name_tap_action",
 ]);
 
 export { pageLanguage };
@@ -204,6 +215,19 @@ export function configForm(
               { name: `${gesture}_confirmation`, selector: { boolean: {} } },
             ],
           })),
+          // The name and the door line under the ring.
+          {
+            name: "name_tap",
+            selector: {
+              select: {
+                mode: "dropdown",
+                options: NAME_CHOICES.map((value) => ({
+                  value,
+                  label: t(`editor.name_tap.${value}`),
+                })),
+              },
+            },
+          },
           {
             type: "expandable",
             name: "custom_actions",
@@ -211,7 +235,7 @@ export function configForm(
             flatten: true,
             // Home Assistant's own picker, for everything the list does not
             // have. No entity context: it would hide "toggle" for a lock.
-            schema: GESTURES.map((gesture) => ({
+            schema: [...GESTURES, "name_tap" as const].map((gesture) => ({
               name: `${gesture}_action`,
               selector: { ui_action: {} },
             })),
@@ -269,7 +293,15 @@ export function configForm(
 }
 
 type Problem =
-  "text" | "boolean" | "device_type" | "number" | "action" | "gesture" | "labels" | "label_unknown";
+  | "text"
+  | "boolean"
+  | "device_type"
+  | "number"
+  | "action"
+  | "gesture"
+  | "name_tap"
+  | "labels"
+  | "label_unknown";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -292,6 +324,9 @@ export function assertConfig(config: Record<string, unknown>): void {
   for (const key of GESTURES) {
     if (config[key] !== undefined && !isGestureChoice(config[key])) fail(key, "gesture");
   }
+  if (config.name_tap !== undefined && !isNameChoice(config.name_tap)) {
+    fail("name_tap", "name_tap");
+  }
   const type = config.device_type;
   if (type !== undefined && type !== "auto" && type !== "smartlock" && type !== "opener") {
     fail("device_type", "device_type");
@@ -299,7 +334,7 @@ export function assertConfig(config: Record<string, unknown>): void {
   if (config.pending_timeout !== undefined && typeof config.pending_timeout !== "number") {
     fail("pending_timeout", "number");
   }
-  for (const key of ["tap_action", "double_tap_action", "hold_action"]) {
+  for (const key of ["tap_action", "double_tap_action", "hold_action", "name_tap_action"]) {
     if (config[key] !== undefined && !isObject(config[key])) fail(key, "action");
   }
   const labels = config.labels;

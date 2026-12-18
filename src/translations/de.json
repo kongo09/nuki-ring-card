@@ -74,6 +74,15 @@
   "editor.gesture.opener.open": "Türöffner betätigen",
   "editor.gesture.none": "Nichts",
   "editor.gesture.custom": "Eigene Aktion",
+  "editor.name_tap": "Beim Tippen auf den Namen",
+  "editor.name_tap.helper": "Der Name und der Türstatus unter dem Ring. Standard: Details anzeigen.",
+  "editor.name_tap.more-info": "Details anzeigen",
+  "editor.name_tap.ring": "Wie der Ring",
+  "editor.name_tap.none": "Nichts",
+  "editor.name_tap.custom": "Eigene Aktion",
+  "editor.name_tap_action": "Tippen auf den Namen",
+  "editor.name_tap_action.helper": "Gilt, wenn „Beim Tippen auf den Namen“ auf „Eigene Aktion“ steht oder leer ist.",
+  "name.details": "Details zu {name}",
   "editor.tap_action.helper": "Gilt, wenn „Beim Tippen“ auf „Eigene Aktion“ steht oder leer ist.",
   "editor.double_tap_action.helper": "Gilt, wenn „Beim doppelten Tippen“ auf „Eigene Aktion“ steht oder leer ist.",
   "editor.hold_action.helper": "Gilt, wenn „Beim Halten“ auf „Eigene Aktion“ steht oder leer ist.",
@@ -89,6 +98,7 @@
   "error.option_number": "{option} muss eine Zahl sein",
   "error.option_action": "{option} muss eine Aktion sein",
   "error.option_gesture": "{option} muss default, toggle, lock, unlock, open, continuous, none oder custom sein",
+  "error.option_name_tap": "{option} muss more-info, ring, none oder custom sein",
   "error.option_labels": "{option} muss eine Liste von Texten sein",
   "error.option_label_unknown": "{option} muss eine der Beschriftungen der Karte sein"
 }

@@ -3,7 +3,13 @@
 
 import { NUKI_NG, type Integration } from "./discovery";
 import type { PendingAction } from "./resolve";
-import type { ActionConfig, DeviceType, GestureChoice, NukiRingCardConfig } from "./types";
+import type {
+  ActionConfig,
+  DeviceType,
+  GestureChoice,
+  NameChoice,
+  NukiRingCardConfig,
+} from "./types";
 
 export type Gesture = "tap" | "double_tap" | "hold";
 
@@ -106,6 +112,36 @@ export function actionFor(
   const action = byChoice[config[gesture] ?? "custom"];
   const ask = config[`${gesture}_confirmation`] === true && action.confirmation === undefined;
   return ask && hasAction(action) ? { ...action, confirmation: true } : action;
+}
+
+const MORE_INFO: ActionConfig = { action: "more-info" };
+
+const NAME_CHOICE_SET: Record<NameChoice, true> = {
+  "more-info": true,
+  ring: true,
+  none: true,
+  custom: true,
+};
+
+/** What a tap on the name can be set to from a list, in the order of the list. */
+export const NAME_CHOICES = Object.keys(NAME_CHOICE_SET) as NameChoice[];
+
+export const isNameChoice = (value: unknown): value is NameChoice =>
+  typeof value === "string" && Object.hasOwn(NAME_CHOICE_SET, value);
+
+/**
+ * The action for a tap on the name and the door line under the ring: the
+ * lock's details, unless the config says otherwise. Undefined when they
+ * belong to the ring and take its three gestures.
+ */
+export function nameActionFor(config: NukiRingCardConfig): ActionConfig | undefined {
+  const byChoice: Record<NameChoice, ActionConfig | undefined> = {
+    "more-info": MORE_INFO,
+    ring: undefined,
+    none: NONE,
+    custom: config.name_tap_action ?? MORE_INFO,
+  };
+  return byChoice[config.name_tap ?? "custom"];
 }
 
 export function hasAction(action: ActionConfig): boolean {
