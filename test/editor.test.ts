@@ -6,13 +6,22 @@ import {
   assertConfig,
   configForm,
   entitySuggestion,
+  formDevice,
+  gestureChoices,
   pageLanguage,
   stubConfig,
   type FormSchema,
 } from "../src/editor";
 import { CARD_TAG, CARD_VERSION, NukiRingCard } from "../src/nuki-ring-card";
 import type { HomeAssistant, NukiRingCardConfig } from "../src/types";
-import { builtinHass, merge, openerHass, setStates, smartLockHass } from "./fixtures";
+import {
+  builtinHass,
+  builtinOpenerHass,
+  merge,
+  openerHass,
+  setStates,
+  smartLockHass,
+} from "./fixtures";
 
 const TYPE = `custom:${CARD_TAG}`;
 
@@ -55,6 +64,12 @@ describe("form", () => {
       flash_on_action: true,
       pending_timeout: true,
       show_door_line: true,
+      tap: true,
+      double_tap: true,
+      hold: true,
+      tap_confirmation: true,
+      double_tap_confirmation: true,
+      hold_confirmation: true,
       tap_action: true,
       double_tap_action: true,
       hold_action: true,
@@ -72,10 +87,44 @@ describe("form", () => {
     });
   });
 
-  it("offers all three actions with Home Assistant's action picker", () => {
-    const panel = form.schema.find((item) => item.name === "interactions");
-    expect(panel?.flatten).toBe(true);
-    expect(panel?.schema).toEqual([
+  const interactions = form.schema.find((item) => item.name === "interactions");
+
+  it("offers a list of lock actions and a switch to ask first, per gesture", () => {
+    expect(interactions?.flatten).toBe(true);
+    const rows = interactions?.schema?.slice(0, 3) ?? [];
+    expect(rows.map((row) => row.schema?.map((field) => field.name))).toEqual([
+      ["tap", "tap_confirmation"],
+      ["double_tap", "double_tap_confirmation"],
+      ["hold", "hold_confirmation"],
+    ]);
+    for (const row of rows) {
+      expect(row.type).toBe("grid");
+      const [list, ask] = row.schema ?? [];
+      expect(ask?.selector).toEqual({ boolean: {} });
+      const select = list?.selector?.select as { options: { value: string; label: string }[] };
+      // A Smart Lock: no continuous mode.
+      expect(select.options.map((option) => option.value)).toEqual([
+        "default",
+        "toggle",
+        "lock",
+        "unlock",
+        "open",
+        "none",
+        "custom",
+      ]);
+      expect(select.options[3]?.label).toBe("Unlock");
+    }
+  });
+
+  it("keeps Home Assistant's action picker for all three, as the custom way", () => {
+    const custom = interactions?.schema?.[3];
+    expect(custom).toMatchObject({
+      type: "expandable",
+      title: "Custom actions",
+      // Flattened: the actions stay top-level options of the card.
+      flatten: true,
+    });
+    expect(custom?.schema).toEqual([
       { name: "tap_action", selector: { ui_action: {} } },
       { name: "double_tap_action", selector: { ui_action: {} } },
       { name: "hold_action", selector: { ui_action: {} } },
@@ -101,6 +150,8 @@ describe("form", () => {
       "tap_action",
     ]);
     expect(form.computeLabel({ name: "state_entity" })).toBe("State sensor");
+    expect(form.computeLabel({ name: "double_tap" })).toBe("On double tap");
+    expect(form.computeLabel({ name: "hold_confirmation" })).toBe("Ask first");
     expect(form.computeLabel({ name: "rto_active" })).toBe("Ring to Open");
   });
 
@@ -108,7 +159,11 @@ describe("form", () => {
     expect(form.computeHelper({ name: "flash_on_action" })).toBe(
       "If never set: on for a Smart Lock, off for an Opener.",
     );
-    expect(form.computeHelper({ name: "double_tap_action" })).toContain("continuous mode");
+    expect(form.computeHelper({ name: "double_tap" })).toBe("Default: nothing.");
+    expect(form.computeHelper({ name: "double_tap_action" })).toBe(
+      'Used when "On double tap" is "Custom action" or empty.',
+    );
+    expect(form.computeHelper({ name: "tap_confirmation" })).toBeUndefined();
     expect(form.computeHelper({ name: "entity" })).toBeUndefined();
     expect(form.computeHelper({ name: "locked" })).toBeUndefined();
   });
@@ -120,12 +175,106 @@ describe("form", () => {
     const select = fields(german.schema).length;
     expect(select).toBe(all.length);
   });
+});
 
-  it("is what the card hands to Home Assistant", () => {
-    document.documentElement.lang = "de";
-    const fromCard = NukiRingCard.getConfigForm();
-    expect(fromCard.computeLabel({ name: "device_type" })).toBe("Gerätetyp");
-    expect(fields(fromCard.schema)).toEqual(all);
+describe("form for the chosen device", () => {
+  const TYPE_ENTITY = { type: TYPE, entity: "lock.haustur" };
+  const flat = (schema: readonly FormSchema[]): FormSchema[] =>
+    schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
+  const options = (form: ReturnType<typeof configForm>, gesture: string) => {
+    const field = flat(form.schema).find((item) => item.name === gesture);
+    const select = field?.selector?.select as { options: { value: string; label: string }[] };
+    return select.options;
+  };
+
+  it("reads the device from the lock: type, open, continuous mode", () => {
+    expect(formDevice(smartLockHass(), { type: TYPE, entity: "lock.wohnung" })).toEqual({
+      deviceType: "smartlock",
+      open: true,
+      continuous: false,
+    });
+    // nuki_ng: a switch. Built-in: an action on the lock.
+    expect(formDevice(openerHass(), TYPE_ENTITY).continuous).toBe(true);
+    expect(formDevice(builtinOpenerHass(), { type: TYPE, entity: "lock.hof" })).toEqual({
+      deviceType: "opener",
+      open: true,
+      continuous: true,
+    });
+    // An Opener by the config only: nothing to switch continuous mode with.
+    const other = { type: TYPE, entity: "lock.keller", device_type: "opener" as const };
+    expect(formDevice(otherLock(), other).continuous).toBe(false);
+    // Continuous mode is the Opener's alone.
+    const asLock = { ...TYPE_ENTITY, device_type: "smartlock" as const };
+    expect(formDevice(openerHass(), asLock).continuous).toBe(false);
+  });
+
+  it("leaves out opening for a lock that cannot open", () => {
+    const hass = smartLockHass();
+    const lock = hass.states["lock.wohnung"];
+    if (!lock) throw new Error("fixture");
+    lock.attributes.supported_features = 0;
+    expect(formDevice(hass, { type: TYPE, entity: "lock.wohnung" }).open).toBe(false);
+    lock.attributes.supported_features = 1;
+    expect(formDevice(hass, { type: TYPE, entity: "lock.wohnung" }).open).toBe(true);
+    // A lock that is not there: assume it can.
+    expect(formDevice(hass, { type: TYPE, entity: "lock.gone" }).open).toBe(true);
+  });
+
+  it("offers only what the device can do", () => {
+    const lock = { deviceType: "smartlock", open: true, continuous: false } as const;
+    expect(gestureChoices(lock)).not.toContain("continuous");
+    expect(gestureChoices({ ...lock, open: false })).toEqual([
+      "default",
+      "toggle",
+      "lock",
+      "unlock",
+      "none",
+      "custom",
+    ]);
+    const opener = { deviceType: "opener", open: true, continuous: true } as const;
+    expect(gestureChoices(opener)).toContain("continuous");
+    expect(gestureChoices({ ...opener, continuous: false })).not.toContain("continuous");
+  });
+
+  it("keeps a choice the config already has, so the form shows it", () => {
+    const lock = { deviceType: "smartlock", open: false, continuous: false } as const;
+    expect(gestureChoices(lock, "continuous")).toContain("continuous");
+    const form = configForm("en", lock, { hold: "open" });
+    expect(options(form, "hold").map((option) => option.value)).toContain("open");
+    expect(options(form, "tap").map((option) => option.value)).not.toContain("open");
+  });
+
+  it("names the Opener's actions as what they are there", () => {
+    const form = configForm("en", { deviceType: "opener", open: true, continuous: true });
+    expect(options(form, "tap")).toEqual([
+      { value: "default", label: "Default" },
+      { value: "toggle", label: "Ring to Open on or off" },
+      { value: "lock", label: "Ring to Open off" },
+      { value: "unlock", label: "Ring to Open on" },
+      { value: "open", label: "Trigger the door opener" },
+      { value: "continuous", label: "Continuous mode on" },
+      { value: "none", label: "Nothing" },
+      { value: "custom", label: "Custom action" },
+    ]);
+    expect(form.computeHelper({ name: "tap" })).toBe("Default: Ring to Open on or off.");
+    expect(form.computeHelper({ name: "double_tap" })).toBe("Default: continuous mode on.");
+    expect(form.computeHelper({ name: "hold" })).toBe("Default: trigger the door opener.");
+    expect(form.computeHelper({ name: "hold_action" })).toContain("Custom action");
+
+    const german = configForm("de", { deviceType: "opener", open: true, continuous: true });
+    expect(options(german, "hold")[4]?.label).toBe("Türöffner betätigen");
+  });
+
+  it("says that a double tap does nothing on an Opener without continuous mode", () => {
+    const form = configForm("en", { deviceType: "opener", open: true, continuous: false });
+    expect(form.computeHelper({ name: "double_tap" })).toBe("Default: nothing.");
+    expect(form.computeHelper({ name: "tap" })).toBe("Default: Ring to Open on or off.");
+  });
+
+  it("names the Smart Lock's defaults", () => {
+    const form = configForm("en");
+    expect(form.computeHelper({ name: "tap" })).toBe("Default: lock or unlock.");
+    expect(form.computeHelper({ name: "hold" })).toBe("Default: unlatch.");
   });
 });
 
@@ -165,6 +314,11 @@ describe("assertConfig", () => {
       flash_on_action: true,
       pending_timeout: 10,
       debug: true,
+      tap: "custom",
+      double_tap: "unlock",
+      hold: "default",
+      tap_confirmation: false,
+      hold_confirmation: true,
       tap_action: { action: "more-info" },
       double_tap_action: { action: "none" },
       hold_action: { action: "perform-action", perform_action: "lock.open" },
@@ -180,6 +334,9 @@ describe("assertConfig", () => {
     bad({ pending_timeout: "30" }, "pending_timeout must be a number");
     bad({ tap_action: "toggle" }, "tap_action must be an action");
     bad({ hold_action: ["x"] }, "hold_action must be an action");
+    bad({ hold: "unlatch" }, "hold must be default, toggle, lock, unlock, open, continuous, none");
+    bad({ tap: { action: "toggle" } }, "tap must be default");
+    bad({ hold_confirmation: "yes" }, "hold_confirmation must be true or false");
     bad({ labels: "zu" }, "labels must be a list of texts");
     bad({ labels: { door_open: "offen" } }, "labels.door_open must be one of the card's labels");
     bad({ labels: { locked: 1 } }, "labels.locked must be text");

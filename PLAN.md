@@ -299,11 +299,43 @@ written under `labels`, and the `debug` block.
 Decisions taken while building:
 
 - **Editor.** Home Assistant's built-in form editor through `getConfigForm`; the card ships
-  no editor element. Every option is in the form: entity (locks only), name, device type;
-  panels for interactions (the three actions, with Home Assistant's action picker), display,
-  entities and the ring texts; the diagnostics switch.
+  no editor element (reversed on 2026-12-18, see below). Every option is in the form:
+  entity (locks only), name, device type; panels for interactions (the three actions, with
+  Home Assistant's action picker), display, entities and the ring texts; the diagnostics
+  switch.
 - **Both open points are settled:** the three actions and the `labels` map fit the form.
-  Nothing is YAML-only.
+  Nothing is YAML-only. (Not true for the confirmation until 2026-12-18, see below.)
+- **Gestures from a list, 2026-12-18.** Two findings by the owner: a confirmation could
+  only be written in YAML, because Home Assistant's action picker has no field for it, and
+  assigning, say, unlock to a double tap meant composing a whole action in that picker. Now
+  each gesture has a list (`tap`, `double_tap`, `hold`: default, toggle, lock, unlock,
+  open, continuous, none, custom) and a switch `<gesture>_confirmation`. They are new
+  top-level options because the form cannot write into the middle of `<gesture>_action`.
+  The picker stays, in a panel "Custom actions". Rules: the
+  list decides; "custom" or an empty list uses `<gesture>_action` if set, else the default,
+  so cards from before the list are unchanged. The switch adds a confirmation unless the
+  action carries its own `confirmation` key (text, exemptions or `false`). A value that is
+  not on the list is refused by `setConfig`, so that a typo cannot end in an action on the
+  lock. A new card does not get the three lists written out; empty reads as the default.
+- **The card's own editor element, 2026-12-18.** The owner asked that the lists offer only
+  what the chosen device has. A form from `getConfigForm` is fixed when the editor opens
+  and gets neither the config nor `hass`, so this reverses the first decision above: the
+  card now has `getConfigElement` and ships `nuki-ring-card-editor`
+  (`src/editor-element.ts`). It stays thin: it shows the form of `src/editor.ts` with Home
+  Assistant's `ha-form` and builds it for the device (`formDevice`): type, whether the lock
+  entity supports "open", and whether the card can switch an Opener's continuous mode. The
+  Opener gets its own words (Ring to Open on, off; trigger the door opener). A choice the
+  config already has stays on its list. What the element has to do itself, and
+  `hui-form-editor` did before: fall back to Home Assistant's labels for entity, name and
+  the three actions, refuse a config through `setConfig` (`assertConfig`), and make sure
+  `ha-form` is loaded, through the button card's editor.
+- **Tried in the test Home Assistant** with a headless browser (Playwright, installed in
+  the dev container under `/tmp/pw`, not part of the project): the element created through
+  `getConfigElement` on the "Nuki card" dashboard, for all four devices. The lists were as
+  intended, a pick and a switch produced `double_tap: unlock` and `hold_confirmation: true`.
+  Not tried: the card's edit dialog itself, because that dashboard is in YAML mode and has
+  none, and the loading of `ha-form`, because it was loaded already on that page.
+  Released as v0.2.0 on 2026-12-18.
 - **Toggles and defaults.** The form shows an option that was never set as "off", and a
   card cannot change that with `getConfigForm`. So a card created in the UI gets
   `show_door_line` and `flash_on_action` written out (flash: on for a Smart Lock, off for
@@ -577,7 +609,8 @@ Done when: the reference dashboard runs on the new card only.
   an unlatch from "locked" the lock entity reports the change, and nuki_ng's refresh may
   lag behind the answer. The built-in integration sends `noWait=1`, so its answer says
   nothing; the 5 s limit stays. The simulated Bridge now waits as well, unless `noWait=1`.
-  Released as v0.1.3 the same day.
+  Released as v0.1.3 the same day; the owner confirmed on the real lock that the flash now
+  ends with the unlatch.
 - **Settled.** The owner read the German texts and found them fine. After a Bridge timeout
   error the card stops flashing at once; the owner decided to leave that as it is.
 

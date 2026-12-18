@@ -65,7 +65,7 @@ export function localize(
 
 /**
  * The language of the page, for code that has no `hass` (setConfig,
- * getConfigForm, the card picker entry): read from Home Assistant's root
+ * the editor's own errors, the card picker entry): read from Home Assistant's root
  * element, with the document's language as a fallback.
  */
 export function pageLanguage(): string {

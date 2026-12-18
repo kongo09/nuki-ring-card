@@ -3,7 +3,7 @@
 
 import { NUKI_NG, type Integration } from "./discovery";
 import type { PendingAction } from "./resolve";
-import type { ActionConfig, DeviceType, NukiRingCardConfig } from "./types";
+import type { ActionConfig, DeviceType, GestureChoice, NukiRingCardConfig } from "./types";
 
 export type Gesture = "tap" | "double_tap" | "hold";
 
@@ -52,7 +52,37 @@ function defaultAction(
   return NONE;
 }
 
-/** The action for a gesture: the one from the config, or the default. */
+export const GESTURES: readonly Gesture[] = ["tap", "double_tap", "hold"];
+
+// A record, so that a choice added to the type but not here fails the type check.
+const CHOICES: Record<GestureChoice, true> = {
+  default: true,
+  toggle: true,
+  lock: true,
+  unlock: true,
+  open: true,
+  continuous: true,
+  none: true,
+  custom: true,
+};
+
+/** What a gesture can be set to from a list, in the order of the list. */
+export const GESTURE_CHOICES = Object.keys(CHOICES) as GestureChoice[];
+
+export const isGestureChoice = (value: unknown): value is GestureChoice =>
+  typeof value === "string" && Object.hasOwn(CHOICES, value);
+
+/**
+ * The action for a gesture.
+ *
+ * The choice from the list decides: one of the lock's own actions, the card's
+ * default, or the action written in `<gesture>_action` ("custom"). Without a
+ * choice it is that action if there is one, else the default; this is how the
+ * card worked before it had the list.
+ *
+ * `<gesture>_confirmation` adds a confirmation, unless the action says itself
+ * whether it wants one.
+ */
 export function actionFor(
   config: NukiRingCardConfig,
   deviceType: DeviceType,
@@ -61,9 +91,21 @@ export function actionFor(
   /** The lock, when it comes from the built-in nuki integration. */
   coreLock?: string,
 ): ActionConfig {
-  return (
-    config[`${gesture}_action`] ?? defaultAction(deviceType, gesture, continuousEntity, coreLock)
-  );
+  const fallback = (of: Gesture) => defaultAction(deviceType, of, continuousEntity, coreLock);
+  const custom = config[`${gesture}_action`] ?? fallback(gesture);
+  const byChoice: Record<GestureChoice, ActionConfig> = {
+    default: fallback(gesture),
+    toggle: fallback("tap"),
+    lock: { action: "perform-action", perform_action: "lock.lock" },
+    unlock: { action: "perform-action", perform_action: "lock.unlock" },
+    open: OPEN,
+    continuous: fallback("double_tap"),
+    none: NONE,
+    custom,
+  };
+  const action = byChoice[config[gesture] ?? "custom"];
+  const ask = config[`${gesture}_confirmation`] === true && action.confirmation === undefined;
+  return ask && hasAction(action) ? { ...action, confirmation: true } : action;
 }
 
 export function hasAction(action: ActionConfig): boolean {

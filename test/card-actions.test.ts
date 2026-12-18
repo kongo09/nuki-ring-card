@@ -247,6 +247,24 @@ describe("Smart Lock: double tap", () => {
     expect(flashing(card)).toBe(true);
   });
 
+  it("unlocks when that is picked from the list", async () => {
+    const { card, call } = await mount(L, smartLockHass(), { double_tap: "unlock" });
+    await doubleTap(card);
+    expect(call).toHaveBeenCalledExactlyOnceWith("lock", "unlock", {}, { entity_id: L });
+    expect(flashing(card)).toBe(true);
+  });
+
+  it("refuses a choice that is not on the list", () => {
+    const card = document.createElement(CARD_TAG);
+    expect(() => {
+      card.setConfig({
+        type: `custom:${CARD_TAG}`,
+        entity: L,
+        hold: "nothing" as unknown as "none",
+      });
+    }).toThrow("hold must be default, toggle, lock, unlock, open, continuous, none or custom");
+  });
+
   it("sends lock to a locked lock without flashing: nothing will change", async () => {
     const { card, call } = await mount(L, smartLockHass(), {
       double_tap_action: { action: "perform-action", perform_action: "lock.lock" },
@@ -344,6 +362,14 @@ describe("Smart Lock: hold", () => {
     await hold(card);
     expect(confirm).not.toHaveBeenCalled();
     expect(call).toHaveBeenCalledOnce();
+  });
+
+  it("asks first with the switch from the form, in the card's own words", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { card, call } = await mount(L, smartLockHass(), { hold_confirmation: true });
+    await hold(card);
+    expect(confirm).toHaveBeenCalledExactlyOnceWith("Unlatch Wohnung?");
+    expect(call).toHaveBeenCalledExactlyOnceWith("lock", "open", {}, { entity_id: L });
   });
 
   it("stops the flash when the state sensor settles after an unlatch from unlocked", async () => {

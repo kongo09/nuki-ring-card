@@ -1,11 +1,12 @@
-// The visual editor, the card picker entry and the entity suggestion
-// (spec section 5). The editor is Home Assistant's built-in form editor, fed
-// by getConfigForm; the card ships no editor element of its own.
+// The form of the visual editor, the card picker entry and the entity
+// suggestion (spec section 5). The form is built for the chosen lock, so that
+// it offers only what that device can do; editor-element.ts shows it.
 
-import { NUKI_NG, resolveEntities } from "./discovery";
+import { GESTURE_CHOICES, GESTURES, isGestureChoice, type Gesture } from "./actions";
+import { NUKI_CORE, NUKI_NG, resolveEntities } from "./discovery";
 import { localize, pageLanguage, type StringKey } from "./localize";
 import type { Label } from "./resolve";
-import type { HomeAssistant, NukiRingCardConfig } from "./types";
+import type { DeviceType, GestureChoice, HomeAssistant, NukiRingCardConfig } from "./types";
 
 /** One entry of Home Assistant's form schema, as far as the card uses it. */
 export interface FormSchema {
@@ -50,6 +51,12 @@ const isLabel = (name: string): name is Label => Object.hasOwn(LABELS, name);
 // Fields Home Assistant has its own words for, in every language: entity,
 // name, and the three actions. The card names the rest.
 const OWN_LABELS = new Set([
+  "tap",
+  "double_tap",
+  "hold",
+  "tap_confirmation",
+  "double_tap_confirmation",
+  "hold_confirmation",
   "device_type",
   "state_entity",
   "door_entity",
@@ -69,6 +76,9 @@ const HELPERS = new Set([
   "flash_on_action",
   "pending_timeout",
   "debug",
+  "tap",
+  "double_tap",
+  "hold",
   "tap_action",
   "double_tap_action",
   "hold_action",
@@ -76,9 +86,74 @@ const HELPERS = new Set([
 
 export { pageLanguage };
 
-export function configForm(language: string): ConfigForm {
+/** What the form needs to know about the chosen lock. */
+export interface FormDevice {
+  deviceType: DeviceType;
+  /** It can be opened: the latch pulled, or the door opener triggered. */
+  open: boolean;
+  /** An Opener whose continuous mode the card can switch on. */
+  continuous: boolean;
+}
+
+/** A Smart Lock: also what the form assumes before it knows the lock. */
+const SMART_LOCK: FormDevice = { deviceType: "smartlock", open: true, continuous: false };
+
+/** Home Assistant's LockEntityFeature.OPEN. */
+const FEATURE_OPEN = 1;
+
+export function formDevice(hass: HomeAssistant, config: NukiRingCardConfig): FormDevice {
+  const entities = resolveEntities(hass, config);
+  const features = hass.states[entities.lock]?.attributes.supported_features;
+  return {
+    deviceType: entities.deviceType,
+    // A lock that is not there yet, or says nothing: assume it can.
+    open: typeof features !== "number" || features % 2 === FEATURE_OPEN,
+    continuous:
+      entities.deviceType === "opener" &&
+      (entities.continuous !== undefined || entities.integration === NUKI_CORE),
+  };
+}
+
+type Chosen = Partial<Record<Gesture, unknown>>;
+
+/**
+ * The choices for a gesture on this device. A choice the config has already
+ * stays on the list, so that the form shows what the card does.
+ */
+export function gestureChoices(device: FormDevice, chosen?: unknown): GestureChoice[] {
+  return GESTURE_CHOICES.filter((choice) => {
+    if (choice === chosen) return true;
+    if (choice === "open") return device.open;
+    return choice !== "continuous" || device.continuous;
+  });
+}
+
+// The Opener has no bolt: the lock entity's actions switch Ring to Open.
+const OPENER_WORDS: Partial<Record<GestureChoice, StringKey>> = {
+  toggle: "editor.gesture.opener.toggle",
+  lock: "editor.gesture.opener.lock",
+  unlock: "editor.gesture.opener.unlock",
+  open: "editor.gesture.opener.open",
+};
+
+const OPENER_HELPERS: Record<Gesture, StringKey> = {
+  tap: "editor.tap.helper.opener",
+  double_tap: "editor.double_tap.helper.opener",
+  hold: "editor.hold.helper.opener",
+};
+
+const isGesture = (name: string): name is Gesture => (GESTURES as readonly string[]).includes(name);
+
+export function configForm(
+  language: string,
+  device: FormDevice = SMART_LOCK,
+  chosen: Chosen = {},
+): ConfigForm {
   const t = (key: StringKey) => localize(key, language);
   const entity = (domain: string | string[]) => ({ entity: { filter: { domain } } });
+  const opener = device.deviceType === "opener";
+  const word = (choice: GestureChoice) =>
+    t((opener ? OPENER_WORDS[choice] : undefined) ?? `editor.gesture.${choice}`);
 
   return {
     schema: [
@@ -108,11 +183,39 @@ export function configForm(language: string): ConfigForm {
         name: "interactions",
         title: t("editor.section.interactions"),
         flatten: true,
-        // No entity context: Home Assistant would hide "toggle" for a lock.
         schema: [
-          { name: "tap_action", selector: { ui_action: {} } },
-          { name: "double_tap_action", selector: { ui_action: {} } },
-          { name: "hold_action", selector: { ui_action: {} } },
+          // Per gesture: what it does, from a list, and whether to ask first.
+          ...GESTURES.map((gesture): FormSchema => ({
+            type: "grid",
+            name: "",
+            schema: [
+              {
+                name: gesture,
+                selector: {
+                  select: {
+                    mode: "dropdown",
+                    options: gestureChoices(device, chosen[gesture]).map((value) => ({
+                      value,
+                      label: word(value),
+                    })),
+                  },
+                },
+              },
+              { name: `${gesture}_confirmation`, selector: { boolean: {} } },
+            ],
+          })),
+          {
+            type: "expandable",
+            name: "custom_actions",
+            title: t("editor.section.custom_actions"),
+            flatten: true,
+            // Home Assistant's own picker, for everything the list does not
+            // have. No entity context: it would hide "toggle" for a lock.
+            schema: GESTURES.map((gesture) => ({
+              name: `${gesture}_action`,
+              selector: { ui_action: {} },
+            })),
+          },
         ],
       },
       {
@@ -155,14 +258,18 @@ export function configForm(language: string): ConfigForm {
       if (isLabel(name)) return t(`label.${name}`);
       return OWN_LABELS.has(name) ? t(`editor.${name}` as StringKey) : undefined;
     },
-    computeHelper: ({ name }) =>
-      HELPERS.has(name) ? t(`editor.${name}.helper` as StringKey) : undefined,
+    computeHelper: ({ name }) => {
+      if (!HELPERS.has(name)) return undefined;
+      // Without continuous mode, an Opener's double tap does nothing either.
+      const forOpener = opener && isGesture(name) && (name !== "double_tap" || device.continuous);
+      return t(forOpener ? OPENER_HELPERS[name] : (`editor.${name}.helper` as StringKey));
+    },
     assertConfig,
   };
 }
 
 type Problem =
-  "text" | "boolean" | "device_type" | "number" | "action" | "labels" | "label_unknown";
+  "text" | "boolean" | "device_type" | "number" | "action" | "gesture" | "labels" | "label_unknown";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -178,8 +285,12 @@ export function assertConfig(config: Record<string, unknown>): void {
   for (const key of ["entity", "name", "state_entity", "door_entity", "continuous_mode_entity"]) {
     if (config[key] !== undefined && typeof config[key] !== "string") fail(key, "text");
   }
-  for (const key of ["show_door_line", "flash_on_action", "debug"]) {
+  const switches = ["show_door_line", "flash_on_action", "debug"];
+  for (const key of [...switches, ...GESTURES.map((gesture) => `${gesture}_confirmation`)]) {
     if (config[key] !== undefined && typeof config[key] !== "boolean") fail(key, "boolean");
+  }
+  for (const key of GESTURES) {
+    if (config[key] !== undefined && !isGestureChoice(config[key])) fail(key, "gesture");
   }
   const type = config.device_type;
   if (type !== undefined && type !== "auto" && type !== "smartlock" && type !== "opener") {

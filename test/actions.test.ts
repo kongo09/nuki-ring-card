@@ -3,7 +3,9 @@ import {
   actionFor,
   confirmationFor,
   endsWithCall,
+  GESTURE_CHOICES,
   hasAction,
+  isGestureChoice,
   lockActionOf,
   serviceData,
   startsContinuous,
@@ -68,6 +70,101 @@ describe("defaults (spec 3.4)", () => {
     expect(actionFor(custom, "smartlock", "tap")).toEqual({ action: "more-info" });
     expect(hasAction(actionFor(custom, "smartlock", "hold"))).toBe(false);
     expect(hasAction(actionFor(custom, "smartlock", "double_tap"))).toBe(false);
+  });
+});
+
+describe("a gesture's action picked from the list", () => {
+  const more: ActionConfig = { action: "more-info" };
+
+  it.each([
+    ["lock", perform("lock.lock")],
+    ["unlock", perform("lock.unlock")],
+    ["open", perform("lock.open")],
+    ["toggle", { action: "toggle" }],
+    ["none", { action: "none" }],
+  ] as const)("%s", (choice, expected) => {
+    expect(actionFor(config({ double_tap: choice }), "smartlock", "double_tap")).toEqual(expected);
+  });
+
+  it("continuous mode on, where the device has it", () => {
+    const hold = config({ hold: "continuous" });
+    expect(actionFor(hold, "opener", "hold", "switch.c")).toMatchObject({
+      perform_action: "switch.turn_on",
+    });
+    expect(actionFor(hold, "opener", "hold", undefined, "lock.hof")).toMatchObject({
+      perform_action: "nuki.set_continuous_mode",
+    });
+    expect(hasAction(actionFor(hold, "smartlock", "hold"))).toBe(false);
+  });
+
+  it("the list decides, also against a custom action", () => {
+    const both = config({ tap: "unlock", tap_action: more });
+    expect(actionFor(both, "smartlock", "tap")).toEqual(perform("lock.unlock"));
+    expect(actionFor(config({ hold: "default", hold_action: more }), "smartlock", "hold")).toEqual(
+      perform("lock.open"),
+    );
+  });
+
+  it("custom is the action from the config, or the default without one", () => {
+    expect(actionFor(config({ tap: "custom", tap_action: more }), "smartlock", "tap")).toEqual(
+      more,
+    );
+    expect(actionFor(config({ tap: "custom" }), "smartlock", "tap")).toEqual({ action: "toggle" });
+  });
+
+  it("knows its choices", () => {
+    expect(GESTURE_CHOICES).toEqual([
+      "default",
+      "toggle",
+      "lock",
+      "unlock",
+      "open",
+      "continuous",
+      "none",
+      "custom",
+    ]);
+    expect(isGestureChoice("open")).toBe(true);
+    expect(isGestureChoice("nothing")).toBe(false);
+    expect(isGestureChoice("toString")).toBe(false);
+    expect(isGestureChoice(undefined)).toBe(false);
+  });
+});
+
+describe("a gesture that asks first", () => {
+  it("adds a confirmation to the default, a choice and a custom action", () => {
+    expect(actionFor(config({ hold_confirmation: true }), "smartlock", "hold")).toEqual(
+      perform("lock.open", { confirmation: true }),
+    );
+    expect(
+      actionFor(config({ tap: "unlock", tap_confirmation: true }), "smartlock", "tap"),
+    ).toEqual(perform("lock.unlock", { confirmation: true }));
+    const custom = config({ tap_action: { action: "navigate" }, tap_confirmation: true });
+    expect(actionFor(custom, "smartlock", "tap")).toEqual({
+      action: "navigate",
+      confirmation: true,
+    });
+  });
+
+  it("asks for that gesture only, and not when switched off", () => {
+    const hold = config({ hold_confirmation: true, tap_confirmation: false });
+    expect(actionFor(hold, "smartlock", "tap")).toEqual({ action: "toggle" });
+  });
+
+  it("leaves an action alone that says itself whether it asks", () => {
+    const text = { text: "Sicher?" };
+    const own = config({
+      hold_action: perform("lock.open", { confirmation: text }),
+      tap_action: perform("lock.lock", { confirmation: false }),
+      hold_confirmation: true,
+      tap_confirmation: true,
+    });
+    expect(actionFor(own, "smartlock", "hold").confirmation).toBe(text);
+    expect(actionFor(own, "smartlock", "tap").confirmation).toBe(false);
+  });
+
+  it("has nothing to ask about when the gesture does nothing", () => {
+    const none = config({ double_tap_confirmation: true });
+    expect(actionFor(none, "smartlock", "double_tap")).toEqual({ action: "none" });
   });
 });
 

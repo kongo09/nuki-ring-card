@@ -4,6 +4,17 @@ What changed in each release, newest first. The same text is on the
 [releases page](https://github.com/kongo09/nuki-ring-card/releases), where Home Assistant
 shows it when it offers an update.
 
+## 0.2.0
+
+- New: for tap, double tap and press-and-hold you now pick what the gesture does from a
+  list of the lock's actions (lock, unlock, unlatch and so on), in the card's settings or
+  in YAML with `tap`, `double_tap` and `hold`. The list shows only what the chosen device
+  can do: an Opener gets Ring to Open, the door opener and continuous mode, a Smart Lock
+  does not. Home Assistant's action picker is still there, under "Custom actions".
+- New: an "Ask first" switch per gesture (`tap_confirmation`, `double_tap_confirmation`,
+  `hold_confirmation`). Until now a confirmation could only be written in YAML.
+- Existing cards keep working as they did.
+
 ## 0.1.3
 
 - Fixed: with nuki_ng, the ring flashed for 30 seconds after unlatching a lock that was

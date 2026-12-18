@@ -4,7 +4,9 @@ import {
   actionFor,
   confirmationFor,
   endsWithCall,
+  GESTURES,
   hasAction,
+  isGestureChoice,
   lockActionOf,
   serviceData,
   startsContinuous,
@@ -15,7 +17,8 @@ import {
 import { debugText } from "./debug";
 import { nextHint, startHint, type ContinuousHint } from "./continuous";
 import { NUKI_CORE, NUKI_NG, resolveEntities, type CardEntities } from "./discovery";
-import { configForm, entitySuggestion, stubConfig, type ConfigForm } from "./editor";
+import { entitySuggestion, stubConfig } from "./editor";
+import { EDITOR_TAG, loadForm } from "./editor-element";
 import { Gestures } from "./gestures";
 import { localize, pageLanguage } from "./localize";
 import { computeResolved } from "./model";
@@ -115,9 +118,10 @@ export class NukiRingCard extends LitElement {
 
   static override styles = cardStyles;
 
-  /** The visual editor: Home Assistant builds it from this form. */
-  public static getConfigForm(): ConfigForm {
-    return configForm(pageLanguage());
+  /** The visual editor. */
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await loadForm();
+    return document.createElement(EDITOR_TAG);
   }
 
   /** The config a new card starts with in the card picker. */
@@ -142,6 +146,12 @@ export class NukiRingCard extends LitElement {
     const timeout = config.pending_timeout;
     if (timeout !== undefined && !(typeof timeout === "number" && timeout > 0)) {
       throw new Error(localize("error.pending_timeout", pageLanguage()));
+    }
+    // A misspelt choice must not fall back to an action on the lock.
+    for (const gesture of GESTURES) {
+      if (config[gesture] !== undefined && !isGestureChoice(config[gesture])) {
+        throw new Error(localize("error.option_gesture", pageLanguage(), { option: gesture }));
+      }
     }
     this._config = config;
   }

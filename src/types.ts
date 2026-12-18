@@ -32,8 +32,8 @@ export interface HomeAssistant {
   config?: { version?: string };
   /** The user's language, e.g. "de". */
   language?: string;
-  /** Changes identity when translations load; the card only compares it. */
-  localize?: unknown;
+  /** Home Assistant's own texts. Changes identity when translations load. */
+  localize?: (key: string) => string;
   user?: { id: string };
   callService(
     domain: string,
@@ -59,6 +59,8 @@ export interface ActionConfig {
 
 /** The dialogs Home Assistant offers to custom cards. */
 export interface CardHelpers {
+  /** Creates one of Home Assistant's cards, loading its code if need be. */
+  createCardElement?: (config: { type: string }) => unknown;
   showConfirmationDialog?: (
     element: HTMLElement,
     params: { title?: string; text?: string; confirmText?: string; dismissText?: string },
@@ -66,6 +68,13 @@ export interface CardHelpers {
 }
 
 export type DeviceType = "smartlock" | "opener";
+
+/**
+ * What a gesture does, picked from a list. "default" is the card's own choice
+ * for that gesture, "custom" the action in `tap_action` and its siblings.
+ */
+export type GestureChoice =
+  "default" | "toggle" | "lock" | "unlock" | "open" | "continuous" | "none" | "custom";
 
 export interface NukiRingCardConfig {
   type: string;
@@ -78,6 +87,14 @@ export interface NukiRingCardConfig {
   flash_on_action?: boolean;
   pending_timeout?: number;
   show_door_line?: boolean;
+  tap?: GestureChoice;
+  double_tap?: GestureChoice;
+  hold?: GestureChoice;
+  /** Ask before the gesture acts, whatever its action. */
+  tap_confirmation?: boolean;
+  double_tap_confirmation?: boolean;
+  hold_confirmation?: boolean;
+  /** Used when the gesture's choice is "custom", or when there is none. */
   tap_action?: ActionConfig;
   double_tap_action?: ActionConfig;
   hold_action?: ActionConfig;

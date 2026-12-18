@@ -115,27 +115,70 @@ names in the tables are the YAML names.
 
 ### Interactions
 
-| Option | In the form | If you leave it empty |
+For each of the three gestures you pick from a list what it does, and you can switch on
+"Ask first" to be asked before it happens.
+
+| Option | In the form | What it does | If you leave it empty |
+|---|---|---|---|
+| `tap` | On tap | What a tap does, from the list below. | Lock or unlock. Opener: Ring to Open on or off. |
+| `double_tap` | On double tap | What a double tap does. | Nothing. Opener: continuous mode on. |
+| `hold` | On hold | What a press and hold does. | Unlatch. Opener: trigger the door opener. |
+| `tap_confirmation` | Ask first | Asks before a tap acts. | Off |
+| `double_tap_confirmation` | Ask first | Asks before a double tap acts. | Off |
+| `hold_confirmation` | Ask first | Asks before a press and hold acts. | Off |
+
+The list is the same for every gesture, and it shows only what the chosen device can do,
+in that device's words. A Smart Lock is not offered continuous mode. A lock from another
+integration that cannot be unlatched is not offered that either.
+
+| In YAML | Smart Lock, in the form | Opener, in the form |
 |---|---|---|
-| `tap_action` | Tap behavior | Lock or unlock. Opener: Ring to Open on or off. |
-| `double_tap_action` | Double tap behavior | Nothing. Opener: continuous mode on. |
-| `hold_action` | Hold behavior | Unlatch. Opener: trigger the door opener. |
+| `default` | Default: what the table above says for that gesture. | Default |
+| `toggle` | Lock or unlock | Ring to Open on or off |
+| `lock` | Lock | Ring to Open off |
+| `unlock` | Unlock | Ring to Open on |
+| `open` | Unlatch | Trigger the door opener |
+| `continuous` | Not offered. In YAML it does nothing. | Continuous mode on |
+| `none` | Nothing: the gesture is switched off. | Nothing |
+| `custom` | Custom action: the action under **Custom actions**. | Custom action |
 
-These work like the same options of Home Assistant's own cards: you can perform any action,
-open the details, go to another view, or switch the gesture off with "Nothing".
-
-To be asked before something happens, add a confirmation. This asks before the latch is
-pulled:
+This unlocks with a double tap and asks before the latch is pulled:
 
 ```yaml
 type: custom:nuki-ring-card
 entity: lock.front_door
+double_tap: unlock
+hold_confirmation: true
+```
+
+#### Custom actions
+
+For anything that is not on the list, choose "Custom action" and set the action under
+**Custom actions**. These fields work like the same options of Home Assistant's own cards:
+you can perform any action, open the details or go to another view.
+
+| Option | In the form | What it does |
+|---|---|---|
+| `tap_action` | Tap behavior | The action for a tap. |
+| `double_tap_action` | Double tap behavior | The action for a double tap. |
+| `hold_action` | Hold behavior | The action for a press and hold. |
+
+A custom action is used when the list for its gesture says "Custom action" or is empty. Any
+other choice from the list comes first. A card that was set up before the list existed
+keeps working as it did.
+
+In YAML, a custom action can carry its own `confirmation`, with a text of your choice or
+with users who are not asked. That one then counts, and "Ask first" is ignored for it:
+
+```yaml
+type: custom:nuki-ring-card
+entity: lock.front_door
+hold: custom
 hold_action:
   action: perform-action
   perform_action: lock.open
-  target:
-    entity_id: lock.front_door
-  confirmation: true
+  confirmation:
+    text: Really open the front door?
 ```
 
 ### Display

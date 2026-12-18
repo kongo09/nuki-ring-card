@@ -1,6 +1,6 @@
 {
   "name": "nuki-ring-card",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Ring lock card for Nuki Smart Locks and Openers in Home Assistant. Unofficial, not affiliated with Nuki.",
   "license": "MIT",
   "private": true,
