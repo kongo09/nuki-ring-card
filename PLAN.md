@@ -509,9 +509,13 @@ Assistant.
   information, issues, archived, description, images, hacsjson). It failed once before the
   release with "Repository structure is not compliant": without a release it finds no card
   file, because `dist` is not in the repository. Topics are set on GitHub.
-- **Open.** The test install through "Add from link" in the Marketplace on a real Home
-  Assistant (acceptance criterion 7) and the catalog submission. Private vulnerability
-  reporting, which `SECURITY.md` points to, was switched on by the owner on 2026-12-18. Version 1.0.0 is planned after phase 10.
+- **Install test, 2026-12-18.** The owner installed the card on the real Home Assistant
+  through the Marketplace link. The install worked and the README is displayed correctly
+  (acceptance criterion 7). The Marketplace shows the generic "Dashboard" symbol instead
+  of a logo: brand images exist for integrations only, so there is nothing to add.
+- **Open.** The catalog submission. Private vulnerability reporting, which `SECURITY.md`
+  points to, was switched on by the owner on 2026-12-18. Version 1.0.0 is planned after
+  phase 10.
 
 - **Files:** `hacs.json`, `.github/workflows/validate.yml` (HACS action, category
   `plugin`, on push, pull request and nightly, no check ignored),
@@ -550,6 +554,12 @@ Spec section 10: swap the two `custom:button-card`s, then remove the templates, 
 the pending steps in the script.
 
 Done when: the reference dashboard runs on the new card only.
+
+- **2026-12-18.** The owner swapped the two cards on the real dashboard. Both work as
+  expected with the defaults, so each needs only `entity`.
+- **Open.** Removing the old parts, which only the owner can do on the real system: the
+  button-card templates, the SVGs in `/local/images/nuki/`,
+  `input_boolean.wohnung_pending` and the pending steps in `script.toggle_nuki_lock`.
 
 Phases 1 to 5 deliver a usable card. Phases 6 to 9 make it Gold-equivalent and publishable.
 

@@ -15,6 +15,11 @@ export interface Pending {
   startedAt: number;
   /** What was asked of the lock, when it is one of the three lock actions. */
   action?: PendingAction;
+  /**
+   * State of the Opener's continuous mode switch when the card switched it.
+   * Set only for that action: the flash then also ends when the switch moves.
+   */
+  fromContinuous?: string;
 }
 
 const TRANSITIONAL_LOCK = new Set(["locking", "unlocking", "opening"]);
@@ -28,9 +33,11 @@ export function startPending(
   nuki: string | undefined,
   now: number,
   action?: PendingAction,
+  continuous?: string,
 ): Pending {
   return {
     action,
+    fromContinuous: continuous === undefined ? undefined : clean(continuous),
     fromLock: clean(lock),
     fromNuki: nuki === undefined ? undefined : clean(nuki),
     startedAt: now,
@@ -44,6 +51,8 @@ export function startPending(
  *   "unlocking", so the first sign of an unlock is "unlocked" itself;
  * - or the Nuki state sensor did the same. This catches an unlatch from
  *   "unlocked", where the lock entity never changes;
+ * - or the continuous mode switch moved, when the action was on that switch.
+ *   From Ring to Open to continuous mode, nothing else changes;
  * - or the timeout passed.
  */
 export function isPendingDone(
@@ -52,6 +61,7 @@ export function isPendingDone(
   nuki: string | undefined,
   now: number,
   timeoutS: number = DEFAULT_PENDING_TIMEOUT_S,
+  continuous?: string,
 ): boolean {
   if (now - pending.startedAt >= timeoutS * 1000) return true;
 
@@ -63,6 +73,11 @@ export function isPendingDone(
     if (nukiNow !== pending.fromNuki && !TRANSITIONAL_NUKI.has(nukiNow) && !NO_STATE.has(nukiNow)) {
       return true;
     }
+  }
+
+  if (pending.fromContinuous !== undefined && continuous !== undefined) {
+    const continuousNow = clean(continuous);
+    if (continuousNow !== pending.fromContinuous && !NO_STATE.has(continuousNow)) return true;
   }
   return false;
 }

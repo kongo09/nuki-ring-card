@@ -7,6 +7,7 @@ import {
   lockActionOf,
   serviceData,
   startsContinuous,
+  switchesContinuous,
   willChange,
   type Gesture,
 } from "./actions";
@@ -215,6 +216,7 @@ export class NukiRingCard extends LitElement {
         this._continuousHint = startHint(Date.now());
         this._lockTried = false;
       }
+      this._flashContinuous(hass, config, entities, action, coreOpener);
       // Anything else (navigate, url, an action on another entity) is Home
       // Assistant's to run, with its own confirmation handling.
       this.dispatchEvent(
@@ -255,15 +257,7 @@ export class NukiRingCard extends LitElement {
       const blind = service === "open" && entities.state === undefined && lockState === "unlocked";
       const timeoutS = config.pending_timeout ?? DEFAULT_PENDING_TIMEOUT_S;
       this._pendingTimeoutS = blind ? Math.min(timeoutS, BLIND_OPEN_TIMEOUT_S) : timeoutS;
-      const pending = startPending(lockState, nukiState, Date.now(), service);
-      this._clearPending();
-      this._pending = pending;
-      this._pendingTimer = setTimeout(
-        () => {
-          this._clearPending();
-        },
-        pendingRemainingMs(pending, Date.now(), this._pendingTimeoutS),
-      );
+      this._startPending(startPending(lockState, nukiState, Date.now(), service));
     }
 
     try {
@@ -295,6 +289,54 @@ export class NukiRingCard extends LitElement {
     }
   }
 
+  private _startPending(pending: Pending): void {
+    this._clearPending();
+    this._pending = pending;
+    this._pendingTimer = setTimeout(
+      () => {
+        this._clearPending();
+      },
+      pendingRemainingMs(pending, Date.now(), this._pendingTimeoutS),
+    );
+  }
+
+  /**
+   * Flash while the Opener's continuous mode switches. That action is Home
+   * Assistant's to run, not one of the lock's own, so it gets its flash here:
+   * until the switch (nuki_ng) or the lock (built-in nuki) reports the change.
+   */
+  private _flashContinuous(
+    hass: HomeAssistant,
+    config: NukiRingCardConfig,
+    entities: CardEntities,
+    action: ActionConfig,
+    coreOpener: boolean,
+  ): void {
+    if (!(config.flash_on_action ?? entities.deviceType === "smartlock")) return;
+    // With a confirmation, nothing is on its way yet, and maybe never.
+    if (action.confirmation) return;
+    const lockState = hass.states[entities.lock]?.state;
+    if (lockState === undefined) return;
+    const view = this._view(hass, entities);
+    if (!view.actionable || view.flash) return;
+
+    let continuousState: string | undefined;
+    if (entities.continuous !== undefined) {
+      const to = switchesContinuous(action, entities.continuous);
+      continuousState = hass.states[entities.continuous]?.state;
+      const from = to === "on" ? "off" : "on";
+      if (to === undefined || continuousState !== from) return;
+    } else if (!coreOpener || !startsContinuous(action, entities.lock) || lockState !== "locked") {
+      // The built-in integration reports continuous mode as "unlocked" only:
+      // from Ring to Open there is no change to wait for.
+      return;
+    }
+
+    const nukiState = entities.state ? hass.states[entities.state]?.state : undefined;
+    this._pendingTimeoutS = config.pending_timeout ?? DEFAULT_PENDING_TIMEOUT_S;
+    this._startPending(startPending(lockState, nukiState, Date.now(), undefined, continuousState));
+  }
+
   private _view(hass: HomeAssistant, entities: CardEntities): Resolved {
     return computeResolved(hass, entities, this._pending, this._continuousHint !== undefined);
   }
@@ -309,7 +351,19 @@ export class NukiRingCard extends LitElement {
     const lockState = this.hass.states[entities.lock]?.state;
     if (pending) {
       const nukiState = entities.state ? this.hass.states[entities.state]?.state : undefined;
-      if (isPendingDone(pending, lockState, nukiState, Date.now(), this._pendingTimeoutS)) {
+      const continuousState = entities.continuous
+        ? this.hass.states[entities.continuous]?.state
+        : undefined;
+      if (
+        isPendingDone(
+          pending,
+          lockState,
+          nukiState,
+          Date.now(),
+          this._pendingTimeoutS,
+          continuousState,
+        )
+      ) {
         this._clearPending();
       }
     }

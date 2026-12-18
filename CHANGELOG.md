@@ -4,6 +4,11 @@ What changed in each release, newest first. The same text is on the
 [releases page](https://github.com/kongo09/nuki-ring-card/releases), where Home Assistant
 shows it when it offers an update.
 
+## 0.1.1
+
+- Fixed: with "Flash while the lock is moving" switched on, the Opener's ring now also
+  flashes while continuous mode switches, not only for Ring to Open.
+
 ## 0.1.0
 
 The first release.

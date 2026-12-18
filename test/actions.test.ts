@@ -6,6 +6,7 @@ import {
   lockActionOf,
   serviceData,
   startsContinuous,
+  switchesContinuous,
   willChange,
 } from "../src/actions";
 import type { ActionConfig, NukiRingCardConfig } from "../src/types";
@@ -180,5 +181,45 @@ describe("willChange", () => {
     ["open", "unlocked", true],
   ] as const)("%s from %s: %s", (action, state, expected) => {
     expect(willChange(action, state)).toBe(expected);
+  });
+});
+
+describe("switchesContinuous", () => {
+  const C = "switch.nuki_haustur_continuous_mode";
+  const act = (perform_action: string, extra: Partial<ActionConfig> = {}): ActionConfig => ({
+    action: "perform-action",
+    perform_action,
+    ...extra,
+  });
+
+  it("recognises the switch being turned on or off", () => {
+    expect(switchesContinuous(act("switch.turn_on", { target: { entity_id: C } }), C)).toBe("on");
+    expect(switchesContinuous(act("switch.turn_off", { target: { entity_id: [C] } }), C)).toBe(
+      "off",
+    );
+    expect(switchesContinuous(act("homeassistant.turn_on", { data: { entity_id: C } }), C)).toBe(
+      "on",
+    );
+    expect(
+      switchesContinuous(
+        { action: "call-service", service: "switch.turn_off", service_data: { entity_id: C } },
+        C,
+      ),
+    ).toBe("off");
+  });
+
+  it("is undefined for anything else", () => {
+    expect(switchesContinuous({ action: "toggle" }, C)).toBeUndefined();
+    expect(
+      switchesContinuous(act("switch.toggle", { target: { entity_id: C } }), C),
+    ).toBeUndefined();
+    expect(switchesContinuous(act("switch.turn_on"), C)).toBeUndefined();
+    expect(
+      switchesContinuous(act("switch.turn_on", { target: { entity_id: "switch.light" } }), C),
+    ).toBeUndefined();
+    expect(
+      switchesContinuous(act("switch.turn_on", { target: { entity_id: [C, "switch.light"] } }), C),
+    ).toBeUndefined();
+    expect(switchesContinuous({ action: "perform-action" }, C)).toBeUndefined();
   });
 });

@@ -109,6 +109,30 @@ export function startsContinuous(action: ActionConfig, lock: string): boolean {
   return targets.includes(lock);
 }
 
+const SWITCH_SERVICES: Record<string, "on" | "off"> = {
+  "switch.turn_on": "on",
+  "switch.turn_off": "off",
+  "homeassistant.turn_on": "on",
+  "homeassistant.turn_off": "off",
+};
+
+/**
+ * Whether the action switches the continuous mode switch (nuki_ng), and to
+ * what. Undefined for anything else, including an action on several entities.
+ */
+export function switchesContinuous(
+  action: ActionConfig,
+  continuousEntity: string,
+): "on" | "off" | undefined {
+  if (action.action !== "perform-action" && action.action !== "call-service") return undefined;
+  const to = SWITCH_SERVICES[action.perform_action ?? action.service ?? ""];
+  if (!to) return undefined;
+  const data = action.data ?? action.service_data;
+  const target = action.target?.entity_id ?? data?.entity_id;
+  const targets = Array.isArray(target) ? target : [target];
+  return targets.length === 1 && targets[0] === continuousEntity ? to : undefined;
+}
+
 /** Extra data for the service call, e.g. a code; never the entity. */
 export function serviceData(action: ActionConfig): Record<string, unknown> {
   const data: Record<string, unknown> = { ...(action.data ?? action.service_data) };

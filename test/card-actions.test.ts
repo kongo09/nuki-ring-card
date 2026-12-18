@@ -638,3 +638,131 @@ describe("card as a button", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("Opener: flash while continuous mode switches", () => {
+  const OL = "lock.haustur";
+  const OS = "sensor.nuki_haustur_state";
+  const C = "switch.nuki_haustur_continuous_mode";
+  const HOF = "lock.hof";
+  const flash = { flash_on_action: true };
+
+  it("flashes from online until the switch reports on", async () => {
+    const { card, update } = await mount(OL, openerHass(), flash);
+    await doubleTap(card);
+    expect(flashing(card)).toBe(true);
+    expect(label(card)).toBe("Online");
+
+    await update({ [OL]: "unlocked", [C]: "on" });
+    expect(flashing(card)).toBe(false);
+    expect(label(card)).toBe("Continuous mode");
+  });
+
+  it("flashes from Ring to Open, where only the switch changes", async () => {
+    const start = { [OL]: "unlocked", [OS]: "rto active" };
+    const { card, update } = await mount(OL, openerHass(), flash, start);
+    await doubleTap(card);
+    expect(flashing(card)).toBe(true);
+    expect(label(card)).toBe("Ring to Open");
+
+    await update({ [C]: "on" });
+    expect(flashing(card)).toBe(false);
+    expect(label(card)).toBe("Continuous mode");
+  });
+
+  it("stops after the timeout when nothing answers", async () => {
+    const { card } = await mount(OL, openerHass(), { ...flash, pending_timeout: 5 });
+    await doubleTap(card);
+    expect(flashing(card)).toBe(true);
+    await settle(card, 5000);
+    expect(flashing(card)).toBe(false);
+  });
+
+  it("does not flash when the option is off or never set", async () => {
+    for (const config of [{}, { flash_on_action: false }]) {
+      const { card, events } = await mount(OL, openerHass(), config);
+      await doubleTap(card);
+      expect(events.some((event) => event.type === "hass-action")).toBe(true);
+      expect(flashing(card)).toBe(false);
+    }
+  });
+
+  it("does not flash when continuous mode is on already", async () => {
+    const start = { [OL]: "unlocked", [C]: "on" };
+    const { card } = await mount(OL, openerHass(), flash, start);
+    await doubleTap(card);
+    expect(flashing(card)).toBe(false);
+  });
+
+  it("does not flash while the Opener cannot act", async () => {
+    const { card } = await mount(OL, openerHass(), flash, { [OL]: "unavailable" });
+    await doubleTap(card);
+    expect(flashing(card)).toBe(false);
+  });
+
+  it("does not flash while Home Assistant still asks for confirmation", async () => {
+    const { card } = await mount(OL, openerHass(), {
+      ...flash,
+      double_tap_action: {
+        action: "perform-action",
+        perform_action: "switch.turn_on",
+        target: { entity_id: C },
+        confirmation: true,
+      },
+    });
+    await doubleTap(card);
+    expect(flashing(card)).toBe(false);
+  });
+
+  it("does not flash for an action on something else", async () => {
+    const { card } = await mount(OL, openerHass(), {
+      ...flash,
+      double_tap_action: {
+        action: "perform-action",
+        perform_action: "switch.turn_on",
+        target: { entity_id: "switch.light" },
+      },
+    });
+    await doubleTap(card);
+    expect(flashing(card)).toBe(false);
+  });
+
+  it("flashes when a custom action switches continuous mode off", async () => {
+    const start = { [OL]: "unlocked", [C]: "on" };
+    const { card, update } = await mount(
+      OL,
+      openerHass(),
+      {
+        ...flash,
+        double_tap_action: {
+          action: "perform-action",
+          perform_action: "switch.turn_off",
+          target: { entity_id: C },
+        },
+      },
+      start,
+    );
+    await doubleTap(card);
+    expect(flashing(card)).toBe(true);
+    expect(label(card)).toBe("Continuous mode");
+    await update({ [OL]: "locked", [C]: "off" });
+    expect(flashing(card)).toBe(false);
+  });
+
+  it("built-in integration: flashes from online until the lock reports unlocked", async () => {
+    const { card, update } = await mount(HOF, builtinOpenerHass(), flash);
+    await doubleTap(card);
+    expect(flashing(card)).toBe(true);
+    expect(label(card)).toBe("Online");
+
+    await update({ [HOF]: "unlocked" });
+    expect(flashing(card)).toBe(false);
+    expect(label(card)).toBe("Continuous mode");
+  });
+
+  it("built-in integration: no flash from Ring to Open, as nothing will change", async () => {
+    const { card } = await mount(HOF, builtinOpenerHass(), flash, { [HOF]: "unlocked" });
+    await doubleTap(card);
+    expect(flashing(card)).toBe(false);
+    expect(label(card)).toBe("Continuous mode");
+  });
+});

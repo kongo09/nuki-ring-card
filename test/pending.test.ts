@@ -73,3 +73,24 @@ describe("pending (spec 3.3)", () => {
     expect(isPendingDone(pending, "locked", "locked", T0 + 1000)).toBe(false);
   });
 });
+
+describe("pending on the continuous mode switch", () => {
+  it("ends when the switch moves, though lock and state sensor stay", () => {
+    const pending = startPending("unlocked", "rto active", T0, undefined, "off");
+    expect(pending.fromContinuous).toBe("off");
+    expect(isPendingDone(pending, "unlocked", "rto active", T0 + 1000, 30, "off")).toBe(false);
+    expect(isPendingDone(pending, "unlocked", "rto active", T0 + 2000, 30, "on")).toBe(true);
+  });
+
+  it("keeps going while the switch has no state", () => {
+    const pending = startPending("locked", "online", T0, undefined, "off");
+    expect(isPendingDone(pending, "locked", "online", T0 + 1000, 30, "unavailable")).toBe(false);
+    expect(isPendingDone(pending, "locked", "online", T0 + 1000, 30, undefined)).toBe(false);
+  });
+
+  it("ignores the switch for the lock's own actions", () => {
+    const pending = startPending("locked", "online", T0, "unlock");
+    expect(pending.fromContinuous).toBeUndefined();
+    expect(isPendingDone(pending, "locked", "online", T0 + 1000, 30, "on")).toBe(false);
+  });
+});
