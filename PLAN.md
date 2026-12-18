@@ -557,9 +557,14 @@ Done when: the reference dashboard runs on the new card only.
 
 - **2026-12-18.** The owner swapped the two cards on the real dashboard. Both work as
   expected with the defaults, so each needs only `entity`.
-- **Open.** Removing the old parts, which only the owner can do on the real system: the
-  button-card templates, the SVGs in `/local/images/nuki/`,
-  `input_boolean.wohnung_pending` and the pending steps in `script.toggle_nuki_lock`.
+- **Done on 2026-12-18.** The owner removed the old parts: the button-card templates, the
+  SVGs, `input_boolean.wohnung_pending` and the pending steps in the script. The reference
+  dashboard runs on the new card only.
+- **Found in use.** With `flash_on_action` on, the Opener did not flash while continuous
+  mode switched. Fixed and released as v0.1.1 the same day. The owner confirmed on the
+  real Opener that it flashes now.
+- **Settled.** The owner read the German texts and found them fine. After a Bridge timeout
+  error the card stops flashing at once; the owner decided to leave that as it is.
 
 Phases 1 to 5 deliver a usable card. Phases 6 to 9 make it Gold-equivalent and publishable.
 
