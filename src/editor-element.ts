@@ -16,17 +16,9 @@ import {
   type FormSchema,
   LISTS,
 } from "./editor";
-import { styleWithin } from "./form-style";
 import type { HomeAssistant, NukiRingCardConfig } from "./types";
 
 export const EDITOR_TAG = "nuki-ring-card-editor";
-
-/**
- * Home Assistant gives a switch the height of a list but leaves it at the top
- * of that height (seen in 2026.12). Next to a list, "Ask first" then sits too
- * high. This puts a switch in the middle.
- */
-const SWITCH_STYLE = "ha-switch{justify-content:center}";
 
 type WithEditor = CustomElementConstructor & { getConfigElement?: () => unknown };
 
@@ -56,19 +48,6 @@ export class NukiRingCardEditor extends LitElement {
   @state() private _config?: NukiRingCardConfig;
 
   private _form?: { key: string; form: ConfigForm };
-
-  private _stopStyling?: () => void;
-
-  public override connectedCallback(): void {
-    super.connectedCallback();
-    this._stopStyling = styleWithin(this.renderRoot, "ha-selector-boolean", SWITCH_STYLE);
-  }
-
-  public override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._stopStyling?.();
-    this._stopStyling = undefined;
-  }
 
   /** Throws for a config the form would damage: Home Assistant then shows YAML. */
   public setConfig(config: NukiRingCardConfig): void {

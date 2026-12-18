@@ -4,6 +4,12 @@ What changed in each release, newest first. The same text is on the
 [releases page](https://github.com/kongo09/nuki-ring-card/releases), where Home Assistant
 shows it when it offers an update.
 
+## 0.3.1
+
+- Changed: in the card's settings, a gesture's list, its custom action and "Ask first" now
+  sit one below the other. The list and "Ask first" no longer share a row, so the field for
+  a custom action is always directly under its list.
+
 ## 0.3.0
 
 - New: a tap on the name or the door state under the ring opens the details of the lock.

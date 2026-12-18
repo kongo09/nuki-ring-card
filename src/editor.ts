@@ -212,28 +212,23 @@ export function configForm(
         title: t("editor.section.interactions"),
         flatten: true,
         schema: [
-          // Per gesture: what it does, from a list, and whether to ask first.
+          // Per gesture, stacked: what it does, from a list; the picker for a
+          // custom action, if that is the choice; and whether to ask first.
           ...GESTURES.flatMap((gesture): FormSchema[] => [
             {
-              type: "grid",
-              name: "",
-              schema: [
-                {
-                  name: gesture,
-                  selector: {
-                    select: {
-                      mode: "dropdown",
-                      options: gestureChoices(device, chosen[gesture]).map((value) => ({
-                        value,
-                        label: word(value),
-                      })),
-                    },
-                  },
+              name: gesture,
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: gestureChoices(device, chosen[gesture]).map((value) => ({
+                    value,
+                    label: word(value),
+                  })),
                 },
-                { name: `${gesture}_confirmation`, selector: { boolean: {} } },
-              ],
+              },
             },
             ...customAction(gesture),
+            { name: `${gesture}_confirmation`, selector: { boolean: {} } },
           ]),
           // The name and the door line under the ring.
           {

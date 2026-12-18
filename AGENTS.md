@@ -64,7 +64,6 @@ After a rebuild, reload the Home Assistant page without the cache to get the new
 | `src/nuki-ring-card.ts`  | The card element: configuration, rendering, running the actions.           |
 | `src/editor.ts`          | The form of the visual editor, built for the chosen device. Pure.          |
 | `src/editor-element.ts`  | The editor element: shows that form with Home Assistant's `ha-form`.       |
-| `src/form-style.ts`      | Adds a style to fields inside `ha-form`, through its shadow roots.         |
 | `src/discovery.ts`       | Finds the entities that belong to a lock, for either integration.          |
 | `src/resolve.ts`         | From entity states to what the ring shows. Pure; follows the spec's table. |
 | `src/model.ts`           | Glue between Home Assistant's state and `resolve.ts`.                      |

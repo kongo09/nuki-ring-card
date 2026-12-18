@@ -95,17 +95,27 @@ describe("form", () => {
 
   const interactions = form.schema.find((item) => item.name === "interactions");
 
-  it("offers a list of lock actions and a switch to ask first, per gesture", () => {
+  const rows = (of: ReturnType<typeof configForm>) =>
+    of.schema.find((item) => item.name === "interactions")?.schema ?? [];
+  const names = (of: ReturnType<typeof configForm>) => rows(of).map((item) => item.name);
+  const PLAIN = [
+    "tap",
+    "tap_confirmation",
+    "double_tap",
+    "double_tap_confirmation",
+    "hold",
+    "hold_confirmation",
+    "name_tap",
+  ];
+
+  it("offers a list of lock actions and a switch to ask first, per gesture, stacked", () => {
     expect(interactions?.flatten).toBe(true);
-    const rows = interactions?.schema?.slice(0, 3) ?? [];
-    expect(rows.map((row) => row.schema?.map((field) => field.name))).toEqual([
-      ["tap", "tap_confirmation"],
-      ["double_tap", "double_tap_confirmation"],
-      ["hold", "hold_confirmation"],
-    ]);
-    for (const row of rows) {
-      expect(row.type).toBe("grid");
-      const [list, ask] = row.schema ?? [];
+    // One below the other, on every screen: no row is shared.
+    expect(names(form)).toEqual(PLAIN);
+    expect(rows(form).every((row) => row.type === undefined)).toBe(true);
+    for (const gesture of ["tap", "double_tap", "hold"]) {
+      const list = rows(form).find((row) => row.name === gesture);
+      const ask = rows(form).find((row) => row.name === `${gesture}_confirmation`);
       expect(ask?.selector).toEqual({ boolean: {} });
       const select = list?.selector?.select as { options: { value: string; label: string }[] };
       // A Smart Lock: no continuous mode.
@@ -123,8 +133,7 @@ describe("form", () => {
   });
 
   it("offers a list for a tap on the name, the same for every device", () => {
-    const list = interactions?.schema?.[3];
-    expect(list?.name).toBe("name_tap");
+    const list = rows(form).find((row) => row.name === "name_tap");
     const select = list?.selector?.select as { options: { value: string; label: string }[] };
     expect(select.options).toEqual([
       { value: "more-info", label: "Show details" },
@@ -133,42 +142,48 @@ describe("form", () => {
       { value: "custom", label: "Custom action" },
     ]);
     const opener = configForm("en", { deviceType: "opener", open: true, continuous: true });
-    expect(opener.schema.find((item) => item.name === "interactions")?.schema?.[3]).toEqual(list);
+    expect(rows(opener).find((row) => row.name === "name_tap")).toEqual(list);
     expect(form.computeLabel({ name: "name_tap" })).toBe("On tap on the name");
     expect(form.computeLabel({ name: "name_tap_action" })).toBe("Tap on the name");
     expect(form.computeHelper({ name: "name_tap" })).toContain("Default: show details.");
   });
 
-  const names = (of: ReturnType<typeof configForm>) =>
-    of.schema
-      .find((item) => item.name === "interactions")
-      ?.schema?.map((item) => item.name || item.schema?.[0]?.name);
-
   it("shows no action picker while no list says custom", () => {
-    expect(names(form)).toEqual(["tap", "double_tap", "hold", "name_tap"]);
     const other = configForm("en", undefined, { tap: "unlock", hold: "none", name_tap: "ring" });
-    expect(names(other)).toEqual(["tap", "double_tap", "hold", "name_tap"]);
+    expect(names(other)).toEqual(PLAIN);
   });
 
   it("shows Home Assistant's action picker right below a list that says custom", () => {
+    // The list, its picker, then "Ask first".
     const one = configForm("en", undefined, { double_tap: "custom" });
-    expect(names(one)).toEqual(["tap", "double_tap", "double_tap_action", "hold", "name_tap"]);
+    expect(names(one)).toEqual([
+      "tap",
+      "tap_confirmation",
+      "double_tap",
+      "double_tap_action",
+      "double_tap_confirmation",
+      "hold",
+      "hold_confirmation",
+      "name_tap",
+    ]);
     const name = configForm("en", undefined, { name_tap: "custom" });
-    expect(names(name)).toEqual(["tap", "double_tap", "hold", "name_tap", "name_tap_action"]);
+    expect(names(name)).toEqual([...PLAIN, "name_tap_action"]);
 
     expect(names(full)).toEqual([
       "tap",
       "tap_action",
+      "tap_confirmation",
       "double_tap",
       "double_tap_action",
+      "double_tap_confirmation",
       "hold",
       "hold_action",
+      "hold_confirmation",
       "name_tap",
       "name_tap_action",
     ]);
-    const picker = full.schema.find((item) => item.name === "interactions")?.schema?.[1];
     // A top-level option of the card, with Home Assistant's own picker.
-    expect(picker).toEqual({ name: "tap_action", selector: { ui_action: {} } });
+    expect(rows(full)[1]).toEqual({ name: "tap_action", selector: { ui_action: {} } });
   });
 
   it("reads an action without a choice as custom, as the card does", () => {

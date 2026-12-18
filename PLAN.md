@@ -375,6 +375,18 @@ Decisions taken while building:
   with the panel. Tried in the edit dialog of the test Home Assistant: the field came and
   went for "On hold" and "On tap on the name". Released with the name tap as v0.3.0 the
   same day.
+- **Picker above "Ask first", 2026-12-18.** The owner saw the picker under "Ask first":
+  the list and the switch share a grid row, which becomes two rows on a narrow screen, and
+  the picker came after the grid. Now a gesture with a picker has three rows of its own,
+  list, picker, switch; without a picker, list and switch share a row as before. A nested
+  column for list and picker was not taken: on a wide screen the picker would get half the
+  width, too little for an action with a target.
+- **List and "Ask first" stacked, 2026-12-18.** The owner then asked that the two never
+  share a row. Each gesture is now three plain fields, one below the other: list, picker
+  if the list says "custom", switch. With the shared row gone, a switch no longer sits next
+  to a list, so the style that centred it (`src/form-style.ts`, 0.2.1) is removed, and with
+  it the card's only reach into Home Assistant's form internals.
+  Released as v0.3.1 the same day.
 - **Toggles and defaults.** The form shows an option that was never set as "off", and a
   card cannot change that with `getConfigForm`. So a card created in the UI gets
   `show_door_line` and `flash_on_action` written out (flash: on for a Smart Lock, off for
