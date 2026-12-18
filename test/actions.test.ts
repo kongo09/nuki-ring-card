@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   actionFor,
   confirmationFor,
+  endsWithCall,
   hasAction,
   lockActionOf,
   serviceData,
@@ -181,6 +182,21 @@ describe("willChange", () => {
     ["open", "unlocked", true],
   ] as const)("%s from %s: %s", (action, state, expected) => {
     expect(willChange(action, state)).toBe(expected);
+  });
+});
+
+describe("endsWithCall", () => {
+  it.each([
+    ["open", "unlocked", "nuki_ng", true],
+    // The lock entity will report the change.
+    ["open", "locked", "nuki_ng", false],
+    ["lock", "unlocked", "nuki_ng", false],
+    ["unlock", "locked", "nuki_ng", false],
+    // The built-in integration does not wait for the Bridge.
+    ["open", "unlocked", "nuki", false],
+    ["open", "unlocked", undefined, false],
+  ] as const)("%s from %s with %s: %s", (action, state, integration, expected) => {
+    expect(endsWithCall(action, state, integration)).toBe(expected);
   });
 });
 

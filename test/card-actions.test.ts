@@ -347,17 +347,78 @@ describe("Smart Lock: hold", () => {
   });
 
   it("stops the flash when the state sensor settles after an unlatch from unlocked", async () => {
-    const { card, update } = await mount(
+    const { card, call, update } = await mount(
       L,
       smartLockHass(),
       {},
       { [L]: "unlocked", [S]: "unlocked" },
     );
+    // nuki_ng answers when the Bridge is done: not yet.
+    call.mockReturnValue(new Promise(() => undefined));
     await hold(card);
     expect(flashing(card)).toBe(true);
     await update({ [S]: "unlatched" });
     expect(flashing(card)).toBe(false);
     expect(label(card)).toBe("Unlatched");
+  });
+
+  it("stops the flash when nuki_ng answers an unlatch from unlocked", async () => {
+    // "unlatched" does not always reach Home Assistant; the answer does.
+    const { card, call } = await mount(
+      L,
+      smartLockHass(),
+      {},
+      { [L]: "unlocked", [S]: "unlocked" },
+    );
+    let answer = (): void => undefined;
+    call.mockReturnValue(
+      new Promise<void>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await hold(card);
+    expect(flashing(card)).toBe(true);
+    expect(label(card)).toBe("Unlatching");
+
+    await settle(card, 10_000);
+    expect(flashing(card)).toBe(true);
+    answer();
+    await settle(card);
+    expect(flashing(card)).toBe(false);
+    expect(label(card)).toBe("unlocked");
+  });
+
+  it("waits for the lock, not the answer, when it unlatches from locked", async () => {
+    const { card, update } = await mount(L, smartLockHass());
+    await hold(card);
+    expect(flashing(card)).toBe(true);
+    await update({ [L]: "unlocked", [S]: "unlatched" });
+    expect(flashing(card)).toBe(false);
+  });
+
+  it("leaves a later action's flash alone when the answer comes late", async () => {
+    const { card, call } = await mount(
+      L,
+      smartLockHass(),
+      { pending_timeout: 2 },
+      { [L]: "unlocked", [S]: "unlocked" },
+    );
+    let answer = (): void => undefined;
+    call.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await hold(card);
+    await settle(card, 2_000);
+    expect(flashing(card)).toBe(false);
+
+    call.mockReturnValue(new Promise(() => undefined));
+    await tap(card);
+    expect(label(card)).toBe("locking");
+    answer();
+    await settle(card);
+    expect(flashing(card)).toBe(true);
   });
 
   it("flashes only briefly for an unlatch that nothing will report", async () => {

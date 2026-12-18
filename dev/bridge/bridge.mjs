@@ -128,6 +128,7 @@ function set(bridge, device, changes) {
   }
 }
 
+/** Start an action. Returns how long it takes in milliseconds, or false. */
 function act(bridge, device, action) {
   const state = device.lastKnownState;
   const change = (changes) => {
@@ -145,10 +146,11 @@ function act(bridge, device, action) {
       change({ state: 7 });
       later(MOVE_MS / 2, { state: 5 });
       later(MOVE_MS, { state: back });
+      return MOVE_MS;
     } else if (action === 4) change({ mode: 3, state: 3 });
     else if (action === 5) change({ mode: 2, state: 1 });
     else return false;
-    return true;
+    return 0;
   }
   if (state.state === 254) return false;
   if (action === 1) {
@@ -161,8 +163,20 @@ function act(bridge, device, action) {
     change({ state: 7 });
     later(MOVE_MS, { state: 5 });
     later(2 * MOVE_MS, { state: 3 });
+    return 2 * MOVE_MS;
   } else return false;
-  return true;
+  return MOVE_MS;
+}
+
+/**
+ * The Bridge answers an action when the device is done with it, unless the
+ * caller asks it not to wait. nuki_ng waits, the built-in integration does not.
+ */
+function lockAction(bridge, device, query) {
+  const ms = act(bridge, device, Number(query.get("action")));
+  const answer = { success: ms !== false, batteryCritical: false };
+  if (ms === false || query.get("noWait") === "1") return answer;
+  return new Promise((resolve) => setTimeout(resolve, ms, answer));
 }
 
 function route(bridge, path, query) {
@@ -189,8 +203,7 @@ function route(bridge, path, query) {
     case "/lockState":
       return device ? { ...stateOf(device), success: true } : undefined;
     case "/lockAction":
-      if (!device) return undefined;
-      return { success: act(bridge, device, Number(query.get("action"))), batteryCritical: false };
+      return device ? lockAction(bridge, device, query) : undefined;
     case "/callback/add":
       bridge.callbacks.push({ id: bridge.nextCallbackId++, url: query.get("url") });
       return { success: true };
@@ -219,9 +232,9 @@ function route(bridge, path, query) {
 }
 
 for (const bridge of bridges) {
-  createServer((request, response) => {
+  createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://bridge");
-    const answer = route(bridge, url.pathname, url.searchParams);
+    const answer = await route(bridge, url.pathname, url.searchParams);
     response.writeHead(answer === undefined ? 404 : 200, { "Content-Type": "application/json" });
     response.end(JSON.stringify(answer ?? { success: false }));
   }).listen(bridge.port, () => {

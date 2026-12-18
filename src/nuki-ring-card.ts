@@ -3,6 +3,7 @@ import { property, state } from "lit/decorators.js";
 import {
   actionFor,
   confirmationFor,
+  endsWithCall,
   hasAction,
   lockActionOf,
   serviceData,
@@ -264,13 +265,15 @@ export class NukiRingCard extends LitElement {
       hass.states[entities.continuous]?.state === "on"
         ? entities.continuous
         : undefined;
+    let pending: Pending | undefined;
     if (flash && lockState !== undefined && willChange(service, lockState)) {
       const blind = service === "open" && entities.state === undefined && lockState === "unlocked";
       const timeoutS = config.pending_timeout ?? DEFAULT_PENDING_TIMEOUT_S;
       this._pendingTimeoutS = blind ? Math.min(timeoutS, BLIND_OPEN_TIMEOUT_S) : timeoutS;
       // Should Ring to Open stay on, the switch alone tells that the mode ended.
       const continuousState = switchOff === undefined ? undefined : "on";
-      this._startPending(startPending(lockState, nukiState, Date.now(), service, continuousState));
+      pending = startPending(lockState, nukiState, Date.now(), service, continuousState);
+      this._startPending(pending);
     }
 
     try {
@@ -303,6 +306,15 @@ export class NukiRingCard extends LitElement {
       }
       if (coreOpener && service === "lock" && lockState === "unlocked") this._lockTried = true;
       await hass.callService("lock", service, serviceData(action), { entity_id: entities.lock });
+      // The lock is done, and no state may come to say so. A later action's
+      // flash is not this one's to end.
+      if (
+        pending !== undefined &&
+        this._pending === pending &&
+        endsWithCall(service, lockState, entities.integration)
+      ) {
+        this._clearPending();
+      }
     } catch {
       // Home Assistant shows the error itself; the card stops waiting.
       this._clearPending();

@@ -4,6 +4,11 @@ What changed in each release, newest first. The same text is on the
 [releases page](https://github.com/kongo09/nuki-ring-card/releases), where Home Assistant
 shows it when it offers an update.
 
+## 0.1.3
+
+- Fixed: with nuki_ng, the ring flashed for 30 seconds after unlatching a lock that was
+  already unlocked. It now stops when the lock is done.
+
 ## 0.1.2
 
 - Fixed: ending the Opener's continuous mode with nuki_ng ended in a Bridge timeout error.

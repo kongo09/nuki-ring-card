@@ -259,8 +259,9 @@ Decisions taken while building:
 - **Flash.** Starts with the action, not with the lock's answer. Ends when the lock leaves its
   state, when the state sensor settles, or after `pending_timeout` (30 s). A lock action that
   changes nothing (lock while locked) is sent without a flash. An unlatch from "unlocked"
-  with no state sensor flashes for 5 s at most, because nothing will report its end. A failed
-  action ends the flash and gives the failure haptic.
+  with no state sensor flashes for 5 s at most, because nothing will report its end; with
+  nuki_ng it ends when the service call returns (see phase 10). A failed action ends the
+  flash and gives the failure haptic.
 - **Confirmation.** Off by default (owner's decision); on with `confirmation` on an action.
   Home Assistant's own dialog through the card helpers, with the browser's
   dialog as fallback. Text and exemptions from the action's `confirmation` are honoured.
@@ -568,6 +569,15 @@ Done when: the reference dashboard runs on the new card only.
   without a pause, and the second timed out. The card now turns the continuous mode switch
   off instead. Released as v0.1.2 on 2026-12-18; the owner confirmed on the real Bridge
   that the error is gone.
+- **Found in use, 2026-12-18.** An unlatch from "unlocked" flashed for the full 30 s; on
+  the real lock it takes about 10 s. The lock entity stays "unlocked" and the state sensor
+  did not show a settled "unlatched", so only the timeout ended the flash. nuki_ng sends the
+  command without `noWait`, so the Bridge answers when the lock is done; the card now ends
+  the flash on that answer (`endsWithCall` in `src/actions.ts`). Only for this case: after
+  an unlatch from "locked" the lock entity reports the change, and nuki_ng's refresh may
+  lag behind the answer. The built-in integration sends `noWait=1`, so its answer says
+  nothing; the 5 s limit stays. The simulated Bridge now waits as well, unless `noWait=1`.
+  Released as v0.1.3 the same day.
 - **Settled.** The owner read the German texts and found them fine. After a Bridge timeout
   error the card stops flashing at once; the owner decided to leave that as it is.
 

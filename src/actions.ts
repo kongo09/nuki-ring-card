@@ -1,6 +1,7 @@
 // What a tap, a double tap and a hold do (spec section 3.4). Pure: the card
 // decides here, and acts in nuki-ring-card.ts.
 
+import { NUKI_NG, type Integration } from "./discovery";
 import type { PendingAction } from "./resolve";
 import type { ActionConfig, DeviceType, NukiRingCardConfig } from "./types";
 
@@ -161,4 +162,20 @@ export function confirmationFor(
 export function willChange(action: PendingAction, lockState: string | undefined): boolean {
   if (action === "open") return true;
   return action === "lock" ? lockState !== "locked" : lockState !== "unlocked";
+}
+
+/**
+ * Whether the answer to the service call is the end of the action. True for
+ * an unlatch from "unlocked" with nuki_ng: that integration waits for the
+ * Bridge, and the Bridge answers when the lock is done. The states often do
+ * not tell: the lock is "unlocked" before and after, and "unlatched" in
+ * between does not always reach Home Assistant. The built-in integration
+ * tells the Bridge not to wait, so its answer says nothing.
+ */
+export function endsWithCall(
+  action: PendingAction,
+  lockState: string | undefined,
+  integration: Integration | undefined,
+): boolean {
+  return action === "open" && lockState === "unlocked" && integration === NUKI_NG;
 }
