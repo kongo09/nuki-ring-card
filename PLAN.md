@@ -563,6 +563,11 @@ Done when: the reference dashboard runs on the new card only.
 - **Found in use.** With `flash_on_action` on, the Opener did not flash while continuous
   mode switched. Fixed and released as v0.1.1 the same day. The owner confirmed on the
   real Opener that it flashes now.
+- **Found in use.** Ending the Opener's continuous mode gave a Bridge timeout every time.
+  nuki_ng 0.5.5 turns `lock.lock` on an Opener in continuous mode into two Bridge commands
+  without a pause, and the second timed out. The card now turns the continuous mode switch
+  off instead. Released as v0.1.2 on 2026-12-18; the owner confirmed on the real Bridge
+  that the error is gone.
 - **Settled.** The owner read the German texts and found them fine. After a Bridge timeout
   error the card stops flashing at once; the owner decided to leave that as it is.
 
