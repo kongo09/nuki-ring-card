@@ -58,7 +58,9 @@ describe("form", () => {
 
   it("has a field for every option of the config", () => {
     // Typed against the config, so a new option without a field fails here.
-    const options: Record<keyof Omit<NukiRingCardConfig, "type" | "labels">, true> = {
+    // The grid size has its own tab in Home Assistant's dialog.
+    type Own = Omit<NukiRingCardConfig, "type" | "labels" | "grid_options" | "layout_options">;
+    const options: Record<keyof Own, true> = {
       entity: true,
       name: true,
       device_type: true,

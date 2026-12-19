@@ -176,6 +176,11 @@ const GROUPS: [title: string, cases: Case[]][] = [
       lock("Small (about 3 x 3)", { [D]: "door state unknown" }, { cell: "small" }),
       lock("Large", { [L]: "unlocked", [S]: "unlocked" }, { cell: "large" }),
       lock("Wide and low", { [D]: "door opened" }, { cell: "wide" }),
+      lock(
+        "Sections view, rows: auto",
+        {},
+        { cell: "auto", config: { grid_options: { columns: 6, rows: "auto" } } },
+      ),
       lock("Masonry view: no height given", {}, { cell: "masonry", layout: null }),
     ],
   ],

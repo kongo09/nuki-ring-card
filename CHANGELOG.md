@@ -4,6 +4,12 @@ What changed in each release, newest first. The same text is on the
 [releases page](https://github.com/kongo09/nuki-ring-card/releases), where Home Assistant
 shows it when it offers an update.
 
+## 0.3.2
+
+- Fixed: in a sections view with `rows: auto` in the card's layout, the ring shrank to
+  nothing. With `rows: auto` the ring now takes the card's width and the card grows to fit
+  it. With a number of rows, or without a layout, the card fills its place as before.
+
 ## 0.3.1
 
 - Changed: in the card's settings, a gesture's list, its custom action and "Ask first" now

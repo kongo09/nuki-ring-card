@@ -113,6 +113,10 @@ export interface NukiRingCardConfig {
   debug?: boolean;
   /** Replaces the word in the ring, per label key (see src/resolve.ts). */
   labels?: Partial<Record<string, string>>;
+  /** Set by the sections view's layout tab. */
+  grid_options?: GridOptions;
+  /** The same before Home Assistant 2024.11. */
+  layout_options?: { grid_rows?: number | "auto" };
 }
 
 export interface GridOptions {

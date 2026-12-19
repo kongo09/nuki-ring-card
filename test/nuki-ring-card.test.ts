@@ -76,6 +76,21 @@ describe("registration", () => {
     expect(card.getGridOptions()).toEqual({ columns: 6, rows: 4, min_columns: 3, min_rows: 3 });
   });
 
+  // With rows: auto the sections view gives the card no height; the styles
+  // then size the ring from the card's width instead of filling the cell.
+  it("marks itself when a sections view sizes it to its content", () => {
+    const card = document.createElement(CARD_TAG);
+    const base = { type: `custom:${CARD_TAG}`, entity: "lock.wohnung" };
+    card.setConfig({ ...base, grid_options: { columns: 6, rows: "auto" } });
+    expect(card.hasAttribute("auto-rows")).toBe(true);
+    card.setConfig({ ...base, grid_options: { columns: 6, rows: 4 } });
+    expect(card.hasAttribute("auto-rows")).toBe(false);
+    card.setConfig({ ...base, layout_options: { grid_rows: "auto" } });
+    expect(card.hasAttribute("auto-rows")).toBe(true);
+    card.setConfig(base);
+    expect(card.hasAttribute("auto-rows")).toBe(false);
+  });
+
   it("renders nothing before it has a config and hass", async () => {
     const card = document.createElement(CARD_TAG);
     document.body.append(card);

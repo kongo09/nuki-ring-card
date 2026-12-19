@@ -22,6 +22,7 @@ import { NUKI_CORE, NUKI_NG, resolveEntities, type CardEntities } from "./discov
 import { entitySuggestion, stubConfig } from "./editor";
 import { EDITOR_TAG, loadForm } from "./editor-element";
 import { Gestures } from "./gestures";
+import { GRID_OPTIONS, hasAutoRows } from "./grid";
 import { localize, pageLanguage } from "./localize";
 import { computeResolved } from "./model";
 import {
@@ -159,6 +160,8 @@ export class NukiRingCard extends LitElement {
       throw new Error(localize("error.option_name_tap", pageLanguage(), { option: "name_tap" }));
     }
     this._config = config;
+    // Read by the styles: the ring takes its size from the card's width.
+    this.toggleAttribute("auto-rows", hasAutoRows(config));
   }
 
   public override disconnectedCallback(): void {
@@ -440,7 +443,7 @@ export class NukiRingCard extends LitElement {
   }
 
   public getGridOptions(): GridOptions {
-    return { columns: 6, rows: 4, min_columns: 3, min_rows: 3 };
+    return { ...GRID_OPTIONS };
   }
 
   /** The entities the card reads. Looked up again only when the registry changes. */

@@ -386,7 +386,7 @@ Decisions taken while building:
   if the list says "custom", switch. With the shared row gone, a switch no longer sits next
   to a list, so the style that centred it (`src/form-style.ts`, 0.2.1) is removed, and with
   it the card's only reach into Home Assistant's form internals.
-  Released as v0.3.1 the same day.
+  Released as v0.3.1 the same day; the owner confirmed on the real setup that it works.
 - **Toggles and defaults.** The form shows an option that was never set as "off", and a
   card cannot change that with `getConfigForm`. So a card created in the UI gets
   `show_door_line` and `flash_on_action` written out (flash: on for a Smart Lock, off for
@@ -662,6 +662,21 @@ Done when: the reference dashboard runs on the new card only.
   nothing; the 5 s limit stays. The simulated Bridge now waits as well, unless `noWait=1`.
   Released as v0.1.3 the same day; the owner confirmed on the real lock that the flash now
   ends with the unlatch.
+- **Found in use, 2026-12-19.** In a sections view with `grid_options.rows: auto` the
+  ring shrank to nothing: the ring area takes the height left over in the card
+  (`flex: 1 1 0` in a `container-type: size` box), and with `rows: auto` the grid gives the
+  card no height. The card now sets the attribute `auto-rows` when its config asks for
+  `rows: auto` (`hasAutoRows` in `src/grid.ts`; `layout_options.grid_rows` from before
+  2024.11 counts too). With it the ring is `width: 100%` with `aspect-ratio: 1`, and the
+  card grows to fit. With a number of rows, or none set, nothing changes. The ring box is
+  now an inline-size container, so the label's size (`8.5cqi`) follows the ring in both
+  cases. The default size stays 6 x 4, min 3 x 3, as spec section 6 says; the bug report
+  suggested `rows: auto` and `min_rows: 2` as the default, which would also change every
+  card without a layout. Tried in the test Home Assistant with `lock.wohnung` and
+  `lock.garten` side by side at 6 columns, at 1400 px and on a 390 px phone viewport:
+  with 0.3.1 and `rows: auto` the card was 70 px high with a 0 x 0 ring; now the ring is
+  139 px (157 px on the phone), and `rows: 4` and no layout measure the same as before.
+  Masonry, measured on the demo page, is unchanged. Released as v0.3.2.
 - **Settled.** The owner read the German texts and found them fine. After a Bridge timeout
   error the card stops flashing at once; the owner decided to leave that as it is.
 

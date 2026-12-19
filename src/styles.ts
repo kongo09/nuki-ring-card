@@ -71,8 +71,8 @@ export const cardStyles = css`
   }
 
   /* The ring is a square as large as this area allows. Where the view gives
-     the card a height (sections, panel), the area takes what is left over;
-     elsewhere (masonry) it has a fixed height. */
+     the card a height (sections with a number of rows, panel), the area takes
+     what is left over; elsewhere (masonry) it has a fixed height. */
   .ring-area {
     width: 100%;
     height: 180px;
@@ -90,11 +90,26 @@ export const cardStyles = css`
 
   .ring-box {
     position: relative;
+    /* The label's size follows the ring's. */
+    container-type: inline-size;
     /* Fallback for browsers without container queries. */
     width: 150px;
     height: 150px;
     width: 100cqmin;
     height: 100cqmin;
+  }
+
+  /* Sections view with rows: auto. The grid gives the card no height, so the
+     ring takes the card's width and the card grows to fit it. */
+  :host([layout="grid"][auto-rows]) .ring-area {
+    flex: 1 0 auto;
+    height: auto;
+    container-type: normal;
+  }
+  :host([layout="grid"][auto-rows]) .ring-box {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
   }
 
   .ring {
@@ -127,7 +142,7 @@ export const cardStyles = css`
     text-align: center;
     font-size: 15px;
     /* 9.1 % of the ring's outer diameter, as in the Nuki app. */
-    font-size: max(11px, 8.5cqmin);
+    font-size: max(11px, 8.5cqi);
     font-weight: 400;
     line-height: 1.15;
     text-wrap: balance;

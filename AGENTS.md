@@ -69,6 +69,7 @@ After a rebuild, reload the Home Assistant page without the cache to get the new
 | `src/model.ts`           | Glue between Home Assistant's state and `resolve.ts`.                      |
 | `src/actions.ts`         | Which service a tap, double tap or hold calls.                             |
 | `src/gestures.ts`        | Tap, double tap and hold from pointer and keyboard events.                 |
+| `src/grid.ts`            | The size in a sections view, and whether the view sizes the card to fit.   |
 | `src/pending.ts`         | The flashing ring while the card's own action is under way.                |
 | `src/continuous.ts`      | Remembers continuous mode for the built-in integration's Opener.           |
 | `src/debug.ts`           | The text of the diagnostics view.                                          |
