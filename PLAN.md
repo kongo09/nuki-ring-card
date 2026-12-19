@@ -677,6 +677,21 @@ Done when: the reference dashboard runs on the new card only.
   with 0.3.1 and `rows: auto` the card was 70 px high with a 0 x 0 ring; now the ring is
   139 px (157 px on the phone), and `rows: 4` and no layout measure the same as before.
   Masonry, measured on the demo page, is unchanged. Released as v0.3.2.
+- **Found in use, 2026-12-19.** On the real dashboard Wohnung (with door line) and Haustür
+  (Opener, no door line) sat side by side with `rows: auto`, and the Haustür ring was
+  lower. The grid stretches both cards to the taller one, and the ring area grew into the
+  spare height and centred the ring in it. It no longer grows (`flex: none`), so the space
+  is left at the bottom. With a number of rows the same offset existed since 0.1: the ring
+  area takes what the text leaves over, and the Opener's text is one line shorter. The
+  owner decided that the line under the name is a status line: with `show_door_line` on and
+  nothing to show (no door sensor, an Opener, an unavailable lock) it stays as an empty
+  line of the same height, and whoever does not want that turns the option off. The key
+  stays `show_door_line`, so existing configs keep working; the form now says "Show the
+  status under the name". Spec section 4 describes the line only as optional, so this does
+  not contradict it. A missing lock entity still shows no line. Tried in the test Home
+  Assistant with `lock.wohnung` and `lock.haustur` at 6 columns, desktop and phone width:
+  with `rows: auto`, `rows: 4` and no layout, both rings and both names are at the same
+  height.
 - **Settled.** The owner read the German texts and found them fine. After a Bridge timeout
   error the card stops flashing at once; the owner decided to leave that as it is.
 

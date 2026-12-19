@@ -540,18 +540,16 @@ export class NukiRingCard extends LitElement {
     `;
   }
 
-  /** The line under the name: the state of the door. */
+  /**
+   * The line under the name: the state of the door. Without one it stays as an
+   * empty line, so cards side by side keep their rings and names level.
+   */
   private _secondary(view: Resolved, lock: HassEntity | undefined) {
     const hass = this.hass;
-    if (
-      !hass ||
-      !lock ||
-      this._config?.show_door_line === false ||
-      view.door === undefined ||
-      // Nothing is reachable: a second message about the door adds nothing.
-      view.ring === "unavailable"
-    ) {
-      return nothing;
+    if (!hass || !lock || this._config?.show_door_line === false) return nothing;
+    // Unavailable: nothing is reachable, a second message about the door adds nothing.
+    if (view.door === undefined || view.ring === "unavailable") {
+      return html`<div class="secondary empty" aria-hidden="true"></div>`;
     }
     if (view.doorWarning) {
       return html`

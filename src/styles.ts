@@ -100,9 +100,12 @@ export const cardStyles = css`
   }
 
   /* Sections view with rows: auto. The grid gives the card no height, so the
-     ring takes the card's width and the card grows to fit it. */
+     ring takes the card's width and the card grows to fit it. A neighbour in
+     the same row may be taller (one more text line): the area does not grow,
+     so ring and name stay level with the neighbour's and the space is left at
+     the bottom. */
   :host([layout="grid"][auto-rows]) .ring-area {
-    flex: 1 0 auto;
+    flex: none;
     height: auto;
     container-type: normal;
   }
@@ -174,6 +177,9 @@ export const cardStyles = css`
     font-size: var(--ha-font-size-s, 12px);
     line-height: 16px;
     color: var(--secondary-text-color);
+  }
+  .secondary.empty {
+    height: 16px;
   }
   .secondary span {
     overflow: hidden;

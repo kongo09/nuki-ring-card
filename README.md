@@ -208,7 +208,7 @@ hold_action:
 
 | Option | In the form | What it does | If you never set it |
 |---|---|---|---|
-| `show_door_line` | Show the door state under the name | Shows "Door closed", "Door open" and door sensor problems. | On |
+| `show_door_line` | Show the status under the name | Shows "Door closed", "Door open" and door sensor problems. With nothing to show, for example on an Opener, the line stays empty, so cards side by side stay level. | On |
 | `flash_on_action` | Flash while the lock is moving | The ring flashes from your tap until the lock has arrived. | On for a Smart Lock, off for an Opener |
 | `pending_timeout` | Stop flashing after | Seconds after which the flashing stops if the lock reports nothing. | 30 |
 

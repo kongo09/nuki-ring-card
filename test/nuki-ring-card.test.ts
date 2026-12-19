@@ -194,9 +194,19 @@ describe("door line", () => {
     expect(q(card, ".secondary")).toBeNull();
   });
 
-  it("is absent without a door sensor", async () => {
+  // Cards side by side keep their rings and names level.
+  it("is an empty line without a door sensor", async () => {
     const card = await mount("lock.keller", ha(builtinHass()));
     expect(ring(card)).toBe("locked");
+    expect(q(card, ".secondary.empty")?.getAttribute("aria-hidden")).toBe("true");
+    expect(text(card, ".secondary")).toBe("");
+  });
+
+  it("is an empty line on an Opener, and absent with show_door_line: false", async () => {
+    const card = await mount("lock.haustur", ha(openerHass()));
+    expect(q(card, ".secondary.empty")).not.toBeNull();
+    card.setConfig({ type: `custom:${CARD_TAG}`, entity: "lock.haustur", show_door_line: false });
+    await card.updateComplete;
     expect(q(card, ".secondary")).toBeNull();
   });
 });
@@ -332,7 +342,8 @@ describe("unavailable", () => {
       }),
     );
     expect(ring(card)).toBe("unavailable");
-    expect(q(card, ".secondary")).toBeNull();
+    expect(q(card, ".secondary.warning")).toBeNull();
+    expect(text(card, ".secondary")).toBe("");
   });
 
   it("keeps the door line while blocked", async () => {

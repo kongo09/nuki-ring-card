@@ -4,6 +4,15 @@ What changed in each release, newest first. The same text is on the
 [releases page](https://github.com/kongo09/nuki-ring-card/releases), where Home Assistant
 shows it when it offers an update.
 
+## 0.3.3
+
+- Changed: "Show the door state under the name" is now "Show the status under the name".
+  When there is no door state to show, for example on an Opener, the card keeps an empty
+  line under the name. Cards side by side now have their rings and names at the same
+  height. Turn the option off to drop the line.
+- Fixed: in a sections view with `rows: auto`, a card next to a taller one moved its ring
+  down. The ring now stays at the top.
+
 ## 0.3.2
 
 - Fixed: in a sections view with `rows: auto` in the card's layout, the ring shrank to
