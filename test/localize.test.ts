@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe("languages", () => {
   it("are found from the files in src/translations", () => {
-    expect(Object.keys(LANGUAGES).sort()).toEqual(["de", "en"]);
+    expect(Object.keys(LANGUAGES).sort()).toEqual(["de", "en", "it"]);
     expect(LANGUAGES.de).toEqual(de);
   });
 

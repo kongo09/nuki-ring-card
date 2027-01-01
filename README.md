@@ -27,8 +27,8 @@ Below the ring are the name and, if the lock has a door sensor, the state of the
 problem with the door sensor (not calibrated, removed, unavailable) is shown there with a
 warning sign.
 
-The card follows your Home Assistant theme, light or dark, and your language. English and
-German are included.
+The card follows your Home Assistant theme, light or dark, and your language. English,
+German and Italian are included.
 
 ![The same eight states in a dark theme](https://raw.githubusercontent.com/kongo09/nuki-ring-card/main/docs/images/states-dark.png)
 
@@ -365,7 +365,7 @@ a card:
 |---|---|
 | Setup in the interface | Every option is in the visual editor. YAML is never required. |
 | Discovery | The card finds the lock's state sensor, door sensor and continuous mode switch by itself, and is suggested for Nuki locks when you add a card. |
-| Translations | All texts are in language files, English and German. Lock states use Home Assistant's own wording. More languages can be added. |
+| Translations | All texts are in language files, English, German and Italian. Lock states use Home Assistant's own wording. More languages can be added. |
 | Unavailable devices | Unavailable, unknown and missing entities are shown cleanly, without errors in the browser's log. |
 | Repairs | A removed or renamed entity gives a clear "Not found" on the card. |
 | Diagnostics | A switch shows a block of text on the card to copy into a bug report, without secrets. |
